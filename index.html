@@ -1,0 +1,3968 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F7F4EE">
+<title>年度总结 · 高铁线路</title>
+<meta name="description" content="把 12 个月画成一条高铁线路：12 个月 = 12 个站，照片 = 乘客。选几张照片，生成一张你的年度车票。照片只在本机处理，不会上传。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="把你的这一年，画成一条高铁线">
+<meta property="og:description" content="12 个月 = 12 个站，照片 = 乘客。选几张照片，生成一张属于你的年度车票。照片只在你的浏览器里处理。">
+<meta property="og:image" content="./share-cover.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F7F4EE'/%3E%3Crect x='3' y='10' width='19' height='12' fill='%231D4E89'/%3E%3Cpath d='M22 10l6 6-6 6z' fill='%23C8A96A'/%3E%3Crect x='7' y='13' width='5' height='4' fill='%23F7F4EE'/%3E%3Crect x='15' y='13' width='4' height='4' fill='%23F7F4EE'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #F7F4EE;
+    --ink: #22303C;
+    --ink2: #55636E;
+    --blue: #1D4E89;
+    --blue-soft: rgba(29, 78, 137, .14);
+    --gold: #E3BE6E;
+    --gold-ink: #8A6620;
+    --night: #1B232D;
+    --paper: #EDE8DE;
+    --maxw: 480px;
+    /* 左侧列车走廊：占屏宽约 14%（390px 下 ≈ 54.6px，480px 下 60px），用于纵贯全线的列车 */
+    --gutter: clamp(50px, 14vw, 60px);
+    --rail-x: var(--gutter);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  html { scroll-behavior: auto; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+  body.locked { overflow: hidden; }
+  .serif { font-family: "Songti SC", "STSong", "SimSun", serif; }
+  .app {
+    position: relative; width: 100%; max-width: var(--maxw); margin: 0 auto; overflow-x: hidden;
+    background-color: var(--bg);
+    background-image:
+      repeating-linear-gradient(135deg, rgba(29,78,137,.040) 0, rgba(29,78,137,.040) 1px, transparent 1px, transparent 16px),
+      repeating-linear-gradient(45deg, rgba(29,78,137,.026) 0, rgba(29,78,137,.026) 1px, transparent 1px, transparent 16px);
+  }
+  /* 票根撕口竖线 */
+  .app::before, .app::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 0;
+    border-left: 1px dashed rgba(29,78,137,.10);
+    pointer-events: none; z-index: 0;
+  }
+  .app::before { left: 12px; }
+  .app::after { right: 12px; }
+  button { font-family: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ================= 吸顶报站条 ================= */
+  .board {
+    position: fixed; top: 0; left: 50%; z-index: 60;
+    width: 100%; max-width: var(--maxw);
+    height: calc(62px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 12px 0;
+    transform: translate(-50%, -108%);
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg);
+    border-bottom: 1px solid rgba(29, 78, 137, .18);
+    transition: transform 320ms ease-out;
+  }
+  .board.show { transform: translate(-50%, 0); }
+  .board-mid { flex: 1 1 auto; min-width: 0; }
+  .board-text {
+    display: block; font-size: 14px; font-weight: 600; letter-spacing: .3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .board-sub { display: block; font-size: 11px; color: var(--ink2); letter-spacing: .4px; margin-top: 2px; }
+  .board-icon {
+    flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 8px;
+    border: 1px solid rgba(29, 78, 137, .28); border-radius: 2px; background: transparent;
+    color: var(--blue); font-size: 12px; letter-spacing: .5px; cursor: pointer;
+  }
+  .board-icon:active { opacity: .6; }
+  .board-speed { flex: 0 0 auto; font-size: 10px; color: var(--ink2); letter-spacing: .2px; }
+  .board-speed em { font-style: normal; font-size: 15px; font-weight: 600; color: var(--blue); }
+  .board-speed i { font-style: normal; }
+  .board-line {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    background: rgba(29, 78, 137, .12);
+  }
+  .board-line span {
+    display: block; height: 100%; width: 0%; background: var(--blue);
+    transition: width 240ms ease-out;
+  }
+
+  /* ================= 首屏 ================= */
+  .hero {
+    position: relative; min-height: 100vh; min-height: 100svh;
+    display: flex; flex-direction: column;
+    padding: calc(24px + env(safe-area-inset-top)) 20px calc(18px + env(safe-area-inset-bottom));
+  }
+  .hero::before {
+    content: "G" attr(data-year);
+    position: absolute; top: 12px; left: 0; right: 0;
+    text-align: center; white-space: nowrap; overflow: hidden;
+    font-size: 104px; font-weight: 700; letter-spacing: 4px; line-height: 1;
+    color: rgba(29,78,137,.05);
+    pointer-events: none; z-index: 0;
+  }
+  .hero-main, .hero-foot, .hero-hint { position: relative; z-index: 1; }
+  .hero-main { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 0; }
+  .hero-ticket {
+    width: 100%; max-width: 420px; position: relative;
+    background: linear-gradient(180deg, #16324F 0%, #1D4E89 100%);
+    border-radius: 10px; padding: 18px 18px 14px; overflow: hidden;
+    box-shadow: 0 16px 36px rgba(18, 33, 51, .26);
+  }
+  .hero-ticket::before, .hero-ticket::after {
+    content: ""; position: absolute; left: 12px; right: 12px; height: 2px;
+    background: linear-gradient(to right, transparent, var(--gold) 22%, var(--gold) 78%, transparent);
+    border-radius: 1px; pointer-events: none;
+  }
+  .hero-ticket::before { top: 10px; }
+  .hero-ticket::after { bottom: 10px; }
+  .hero-ticket-head { display: flex; align-items: baseline; justify-content: space-between; padding: 2px 4px 0; }
+  .hero-ticket-no { font-size: 42px; font-weight: 700; letter-spacing: 5px; line-height: 1; color: #FFFFFF; }
+  .hero-ticket-sub { font-size: 10px; letter-spacing: 1.6px; color: rgba(255,255,255,.78); }
+  .hero-ticket-foot { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; color: rgba(255,255,255,.85); font-size: 11px; letter-spacing: 1.2px; }
+  .hero-ticket-arrow { color: var(--gold); letter-spacing: 2px; }
+  .train-stage { width: 100%; max-width: 420px; position: relative; overflow: hidden; padding: 6px 0 0; }
+  .train-wrap { display: flex; align-items: center; gap: 10px; }
+  .train {
+    position: relative; flex: 1 1 auto; min-width: 0; height: 84px;
+    will-change: transform;
+  }
+  .train-body {
+    position: absolute; left: 0; right: 22px; top: 8px; height: 56px;
+    background: #E2DBCB;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .train-nose {
+    position: absolute; right: -22px; top: 8px; width: 26px; height: 56px;
+    background: #D8D0BE;
+    clip-path: polygon(0 0, 100% 44%, 100% 56%, 0 100%);
+  }
+  .train-nose::after {
+    content: ""; position: absolute; left: 0; top: 4px; right: 6px; height: 18px;
+    background: #8FA3B8; opacity: .55;
+    clip-path: polygon(0 0, 100% 30%, 0 78%);
+  }
+  .train-band {
+    position: absolute; left: 0; right: 0; bottom: 16px; height: 9px;
+    background: var(--blue);
+  }
+  .train-band.gold {
+    left: auto; width: 34px; right: 0; bottom: 16px; height: 9px;
+    background: var(--gold);
+  }
+  .train-windows { position: absolute; left: 14px; top: 14px; display: flex; gap: 8px; }
+  .train-windows i {
+    display: block; width: 16px; height: 16px;
+    background: #F7F4EE; border: 2px solid var(--blue);
+  }
+  .train-door {
+    position: absolute; right: 34px; top: 14px; width: 3px; height: 38px;
+    background: rgba(29, 78, 137, .45);
+  }
+  .train-cab { position: absolute; right: 6px; top: 12px; width: 14px; height: 20px; background: #F7F4EE; border: 2px solid var(--blue); }
+  .train-panto {
+    position: absolute; left: 44px; top: -10px; width: 40px; height: 18px;
+    border-top: 2px solid rgba(29, 78, 137, .7);
+    border-right: 2px solid rgba(29, 78, 137, .7);
+    transform: skewX(-28deg);
+    transform-origin: bottom left;
+  }
+  .train-rail {
+    position: absolute; left: 0; right: 0; top: 68px; height: 14px;
+    background-image:
+      linear-gradient(to bottom, rgba(29, 78, 137, .55) 0, rgba(29, 78, 137, .55) 2px, transparent 2px, transparent 100%),
+      repeating-linear-gradient(to right, rgba(29, 78, 137, .3) 0, rgba(29, 78, 137, .3) 2px, transparent 2px, transparent 22px);
+    background-size: 100% 2px, 100% 100%;
+    background-position: 0 0, 0 4px;
+    background-repeat: no-repeat, repeat-x;
+  }
+  .train-platform {
+    position: absolute; left: 0; right: -22px; top: 84px; height: 2px;
+    background: rgba(227, 190, 110, .85);
+  }
+  .dial { flex: 0 0 78px; width: 78px; height: 78px; }
+  /* 深蓝票面内的车头：白车 + 金带 */
+  .hero-ticket .train-body { background: #FDFCF8; box-shadow: inset 0 -3px 0 rgba(22,50,79,.06); }
+  .hero-ticket .train-nose { background: #F2EEE4; }
+  .hero-ticket .train-nose::after { background: #BAC8D6; }
+  .hero-ticket .train-windows i { background: #FDFCF8; border-color: #16324F; }
+  .hero-ticket .train-band { background: var(--gold); }
+  .hero-ticket .train-band.gold { background: #FFFFFF; opacity: .92; }
+  .hero-ticket .train-cab { background: #FDFCF8; border-color: #16324F; }
+  .hero-ticket .train-door { background: rgba(22,50,79,.45); }
+  .hero-ticket .train-panto { border-color: rgba(255,255,255,.7); }
+  .hero-ticket .train-rail {
+    background-image:
+      linear-gradient(to bottom, rgba(255,255,255,.62) 0, rgba(255,255,255,.62) 2px, transparent 2px, transparent 100%),
+      repeating-linear-gradient(to right, rgba(255,255,255,.38) 0, rgba(255,255,255,.38) 2px, transparent 2px, transparent 22px);
+    background-size: 100% 2px, 100% 100%;
+    background-position: 0 0, 0 4px;
+    background-repeat: no-repeat, repeat-x;
+  }
+  .hero-ticket .train-platform { background: rgba(227,190,110,.92); }
+  .hero-ticket .dial circle { stroke: rgba(255,255,255,.32); }
+  .hero-ticket .dial #dialTicks line { stroke: rgba(255,255,255,.55); }
+  .hero-ticket .dial #needle { stroke: var(--gold); }
+  .hero-ticket .dial circle[fill="#1D4E89"] { fill: var(--gold); }
+  .hero-ticket .dial text { fill: rgba(255,255,255,.75); }
+  .train-stage.depart .train { animation: departTrain 760ms cubic-bezier(.22, .61, .36, 1) forwards; }
+  .train-stage.depart .train-rail { animation: railShift 760ms linear forwards; }
+  #hero.departing .hero-fade { animation: fadeLeft 620ms ease-in forwards; }
+  @keyframes departTrain {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(150%); }
+  }
+  @keyframes railShift {
+    0% { background-position: 0 0, 0 4px; }
+    100% { background-position: 0 0, -220px 4px; }
+  }
+  @keyframes fadeLeft {
+    0% { opacity: 1; transform: translateX(0); }
+    100% { opacity: 0; transform: translateX(-16px); }
+  }
+  .hero-title {
+    margin: 22px 0 0; font-size: 21px; line-height: 1.45; font-weight: 600;
+    letter-spacing: .4px; text-align: center;
+  }
+  .hero-sub {
+    margin: 10px 0 0; font-size: 13px; line-height: 1.75; color: var(--ink2);
+    text-align: center; max-width: 330px;
+  }
+  .hero-privacy {
+    margin: 12px 0 0; font-size: 11px; line-height: 1.6; color: var(--ink2);
+    text-align: center; letter-spacing: .2px;
+  }
+  .hero-privacy::before { content: ""; display: inline-block; width: 5px; height: 5px; background: var(--gold); margin-right: 6px; vertical-align: middle; }
+  .hero-foot { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  .load-count { margin: 0; font-size: 12px; letter-spacing: .5px; color: var(--ink2); }
+  .go {
+    width: 100%; max-width: 330px; min-height: 52px;
+    border: 0; border-radius: 2px; background: var(--blue); color: #F7F4EE;
+    font-size: 16px; font-weight: 600; letter-spacing: 2px; cursor: pointer;
+    transition: opacity 240ms ease-out;
+  }
+  .go:active { opacity: .82; }
+  .ghost {
+    width: 100%; max-width: 330px; min-height: 44px;
+    border: 1px solid rgba(29, 78, 137, .3); border-radius: 2px; background: transparent;
+    color: var(--blue); font-size: 13px; letter-spacing: 1.6px; cursor: pointer;
+  }
+  .ghost:active { opacity: .65; }
+  .dock { display: flex; justify-content: center; gap: 6px; padding: 4px 0 0; }
+  .dock-btn {
+    min-height: 44px; padding: 0 10px;
+    border: 0; background: none;
+    font-size: 12px; letter-spacing: .6px; color: var(--ink2);
+    text-decoration: underline; text-underline-offset: 4px;
+    text-decoration-color: rgba(29, 78, 137, .3);
+    cursor: pointer;
+  }
+  .hero-hint {
+    margin-top: 12px; font-size: 11px; letter-spacing: 1.4px; color: var(--ink2);
+    text-align: center; opacity: .9;
+  }
+  .hero-hint::after { content: ""; display: block; width: 1px; height: 14px; background: rgba(29, 78, 137, .35); margin: 6px auto 0; }
+
+  /* ================= 线路图 ================= */
+  .route { position: relative; padding: 92px 18px 72px var(--gutter); }
+  .rail-base, .rail-prog {
+    position: absolute; top: 96px; bottom: 96px; left: var(--rail-x);
+    width: 2px; pointer-events: none;
+  }
+  .rail-base {
+    background-image:
+      linear-gradient(to bottom, rgba(29, 78, 137, .34) 0, rgba(29, 78, 137, .34) 100%),
+      repeating-linear-gradient(to bottom, rgba(29, 78, 137, .30) 0, rgba(29, 78, 137, .30) 1px, transparent 1px, transparent 24px);
+    background-size: 3px 100%, 10px 100%;
+    background-repeat: repeat-y, repeat-y;
+    background-position: 0 0, -3.5px 0;
+    width: 10px;
+  }
+  .rail-prog {
+    background: var(--blue);
+    width: 3px; height: 0;
+  }
+  /* ================= 纵贯线路的列车（几何线条风，非图标） ================= */
+  .train-veh {
+    position: absolute; left: max(0px, calc(var(--gutter) - 52px)); top: 0; z-index: 3;
+    width: 50px; height: 190px;
+    pointer-events: none;
+    transform: translate3d(0, -999px, 0);
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+  .tv-svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+  .tv-glass { fill: #2E4152; }
+  .train-veh.night .tv-glass { fill: #C9A25E; }
+  .train-veh.night .tv-refl { opacity: .45; }
+
+  /* 图例 */
+  .legend {
+    border: 1px solid rgba(29, 78, 137, .16); border-radius: 2px;
+    margin: 0 0 26px; background: rgba(255, 255, 255, .35);
+  }
+  .legend-toggle {
+    width: 100%; min-height: 44px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    border: 0; background: none; cursor: pointer;
+    font-size: 12px; letter-spacing: .8px; color: var(--ink2);
+  }
+  .legend-toggle span:last-child { color: var(--blue); }
+  .legend-body { display: none; padding: 0 12px 12px; }
+  .legend.open .legend-body { display: block; }
+  .legend-row { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--ink2); line-height: 1.9; }
+  .legend-row b { font-weight: 600; color: var(--ink); }
+
+  /* 季度分隔 */
+  .q-sep {
+    position: relative; margin: 8px calc(var(--gutter) * -1) 6px -18px;
+    padding: 14px 18px 14px calc(var(--gutter) + 30px);
+    display: flex; align-items: center; gap: 10px;
+    border-top: 1px solid rgba(29, 78, 137, .07);
+    border-bottom: 1px solid rgba(29, 78, 137, .07);
+  }
+  .q-sep.q0 { background: rgba(151, 193, 166, .20); }
+  .q-sep.q1 { background: rgba(237, 195, 110, .22); }
+  .q-sep.q2 { background: rgba(213, 149, 84, .22); }
+  .q-sep.q3 { background: rgba(139, 166, 190, .22); }
+  .q-sep::before {
+    content: ""; position: absolute; left: var(--gutter); top: 0; bottom: 0; width: 8px;
+    transform: translateX(-50%);
+    background: rgba(29, 78, 137, .14);
+  }
+  .q-signal {
+    position: absolute; left: var(--gutter); top: 50%; transform: translate(-50%, -50%);
+    width: 10px; height: 10px; background: var(--gold); z-index: 1;
+    box-shadow: 0 0 0 3px rgba(227, 190, 110, .2);
+  }
+  .q-label { font-size: 13px; font-weight: 700; letter-spacing: 2px; color: var(--blue); }
+  .q-km { font-size: 10px; letter-spacing: 1px; color: var(--ink2); display: inline-flex; align-items: center; gap: 5px; }
+  .q-km::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: linear-gradient(to bottom, var(--gold), rgba(29,78,137,.4)); }
+  .q-sep .q-line { flex: 1 1 auto; height: 2px; background: rgba(29, 78, 137, .2); }
+
+  /* 站点 */
+  .st {
+    position: relative; padding: 24px 0 6px 30px;
+  }
+  .st .dot {
+    position: absolute; top: 32px; left: 0; transform: translateX(-50%);
+    border-radius: 50%; background: var(--blue); z-index: 2;
+  }
+  .st.big .dot { width: 14px; height: 14px; }
+  .st.small .dot { width: 9px; height: 9px; background: #7C8B96; }
+  .st.diamond .dot { width: 13px; height: 13px; border-radius: 0; background: var(--gold); transform: translateX(-50%) rotate(45deg); }
+  .st.hollow .dot { width: 12px; height: 12px; background: var(--bg); border: 2px dashed #7C8B96; box-sizing: content-box; }
+  /* 沿线信号灯（小几何点，颜色带状态语义） */
+  .st .signal {
+    position: absolute; top: 12px; left: 0; transform: translateX(-50%);
+    width: 6px; height: 6px; border-radius: 50%; background: var(--blue); z-index: 2;
+    box-shadow: 0 0 0 2px rgba(29, 78, 137, .08);
+  }
+  .st.diamond .signal { background: var(--gold); box-shadow: 0 0 0 2px rgba(227,190,110,.16); }
+  .st.hollow .signal { background: var(--bg); border: 1px dashed #7C8B96; box-shadow: none; }
+  .st.night .signal { background: #E3BE6E; box-shadow: 0 0 0 2px rgba(227,190,110,.12); }
+  .st.night.hollow .signal { background: var(--night); border-color: rgba(242,237,228,.65); }
+  .st.empty .signal { top: 0; }
+  /* 四季氛围：色温 + 极淡纹理 */
+  .st.season-q0 {
+    background:
+      repeating-linear-gradient(105deg, rgba(90,140,110,.12) 0 1px, transparent 1px 14px),
+      linear-gradient(180deg, rgba(151,193,166,.22), rgba(151,193,166,.06));
+  }
+  .st.season-q1 {
+    background:
+      radial-gradient(rgba(237,170,60,.16) 2px, transparent 3px),
+      linear-gradient(180deg, rgba(237,195,110,.22), rgba(237,195,110,.06));
+    background-size: 26px 26px, 100% 100%;
+  }
+  .st.season-q2 {
+    background:
+      radial-gradient(rgba(190,120,50,.14) 1.5px, transparent 2.5px),
+      linear-gradient(180deg, rgba(213,149,84,.22), rgba(213,149,84,.06));
+    background-size: 22px 22px, 100% 100%;
+  }
+  .st.season-q3 {
+    background:
+      radial-gradient(rgba(255,255,255,.55) 1px, transparent 2px),
+      linear-gradient(180deg, rgba(139,166,190,.22), rgba(139,166,190,.06));
+    background-size: 24px 24px, 100% 100%;
+  }
+  @keyframes pulseDot {
+    0% { transform: translateX(-50%) scale(1); }
+    45% { transform: translateX(-50%) scale(1.85); }
+    100% { transform: translateX(-50%) scale(1); }
+  }
+  @keyframes pulseDiamond {
+    0% { transform: translateX(-50%) rotate(45deg) scale(1); }
+    45% { transform: translateX(-50%) rotate(45deg) scale(1.85); }
+    100% { transform: translateX(-50%) rotate(45deg) scale(1); }
+  }
+  .dot.pulse { animation: pulseDot 480ms ease-out; }
+  .st.diamond .dot.pulse { animation: pulseDiamond 480ms ease-out; }
+
+  .st-sign { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .st-idx { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; color: var(--ink2); }
+  .st-name { font-size: 18px; font-weight: 600; letter-spacing: .4px; }
+  .st.small .st-name { font-size: 16px; font-weight: 500; color: #3A4753; }
+  .st.big .st-name { font-size: 20px; letter-spacing: .5px; position: relative; }
+  .st.big .st-name::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 3px; border-radius: 1px;
+    background: linear-gradient(to right, var(--blue) 0, var(--blue) 55%, var(--gold) 55%, var(--gold) 100%);
+  }
+  .st.big .st-idx { color: var(--blue); font-weight: 700; }
+  .st-month { font-size: 11px; letter-spacing: 1px; color: var(--ink2); }
+  .tag {
+    font-size: 11px; line-height: 1; letter-spacing: .3px;
+    padding: 4px 6px; border: 1px solid; border-radius: 2px;
+  }
+  .tag.gold { color: var(--gold-ink); border-color: rgba(227, 190, 110, .8); background: rgba(227, 190, 110, .18); }
+  .tag.gray { color: var(--ink2); border-color: rgba(85, 99, 110, .45); }
+  .st-late { margin-top: 6px; font-size: 12px; color: var(--ink2); letter-spacing: .2px; }
+  .st-note {
+    margin: 7px 0 0; font-size: 13px; line-height: 1.72; color: #3A4753;
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+  }
+
+  /* 车厢照片 */
+  .cars { display: grid; gap: 8px; margin-top: 12px; }
+  .cars.c1 { grid-template-columns: 1fr; }
+  .cars.c2 { grid-template-columns: repeat(2, 1fr); }
+  .cars.c3 { grid-template-columns: repeat(3, 1fr); }
+  .car { position: relative; margin: 0; }
+  .car-btn {
+    display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+    text-align: left;
+  }
+  .car-frame {
+    display: block; position: relative; padding: 6px 6px 9px; background: #FFFDF8;
+    border: 1px solid rgba(29, 78, 137, .22);
+    box-shadow: 0 2px 6px rgba(34, 48, 60, .08);
+  }
+  .car-frame::after {
+    content: ""; position: absolute; top: -6px; left: 50%; transform: translateX(-50%) rotate(-1.5deg);
+    width: 44px; height: 12px; background: rgba(227, 190, 110, .32);
+    border-left: 1px dashed rgba(138, 102, 32, .28);
+    border-right: 1px dashed rgba(138, 102, 32, .28);
+  }
+  .car img {
+    display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover;
+    object-position: center; background: var(--paper);
+    image-orientation: from-image;
+  }
+  .car.imgfail .car-frame {
+    background: repeating-linear-gradient(45deg, #EFEAE0 0, #EFEAE0 6px, #E6E0D3 6px, #E6E0D3 12px);
+    min-height: 60px;
+  }
+  .car figcaption {
+    margin-top: 5px; font-size: 12px; line-height: 1.5; color: var(--ink2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .car-meta { margin: 12px 0 0; font-size: 12px; letter-spacing: .3px; color: var(--ink2); }
+  .car-more {
+    margin-top: 8px; min-height: 40px; width: 100%;
+    border: 1px dashed rgba(29, 78, 137, .35); border-radius: 2px; background: transparent;
+    color: var(--blue); font-size: 12px; letter-spacing: .8px; cursor: pointer;
+  }
+  /* 编辑态 */
+  .car-edit {
+    position: absolute; top: 4px; right: 4px; z-index: 3;
+    width: 34px; height: 34px; border: 0; border-radius: 2px;
+    background: rgba(34, 48, 60, .62); color: #F7F4EE;
+    font-size: 16px; line-height: 1; cursor: pointer;
+  }
+  .edit-only { display: none; }
+  body.editing .edit-only { display: block; }
+  body.editing .view-only { display: none; }
+  .car-move {
+    display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 0 4px;
+    font-size: 12px; color: var(--ink2);
+    background: #FFFDF8; border: 1px solid rgba(29, 78, 137, .24); border-radius: 2px;
+  }
+  /* 折叠空站 */
+  .st.empty { padding-top: 12px; padding-bottom: 10px; }
+  .st.empty .dot { top: 18px; }
+  .empty-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    min-height: 40px;
+    border-bottom: 1px dashed rgba(29, 78, 137, .16);
+    padding-bottom: 8px; cursor: pointer;
+  }
+  .empty-row .st-name { font-size: 15px; font-weight: 500; color: #4A5762; }
+  .empty-hint { font-size: 12px; color: var(--ink2); letter-spacing: .2px; }
+  .empty-hint::before { content: "—"; margin-right: 6px; color: rgba(85, 99, 110, .55); }
+  .empty-row .tag { display: none; }
+  .st.empty.has-flag .tag { display: inline-block; }
+  .empty-row::after {
+    content: ""; margin-left: auto; flex: 0 0 auto;
+    width: 34px; height: 22px; border: 1px dashed rgba(85, 99, 110, .35); border-radius: 2px;
+  }
+  .st.night .empty-row::after { border-color: rgba(242, 237, 228, .4); }
+
+  /* 夜间段 */
+  .st.night {
+    margin-left: calc(var(--gutter) * -1); margin-right: -18px;
+    padding-left: calc(var(--gutter) + 30px); padding-right: 18px;
+    background: var(--night); color: #F2EDE4;
+    transition: background 300ms ease-out;
+  }
+  .st.night .dot { left: var(--gutter); }
+  .st.night .st-name { color: #F2EDE4; }
+  .st.night .st-idx, .st.night .st-month, .st.night .st-late, .st.night .empty-hint { color: rgba(242, 237, 228, .72); }
+  .st.night .st-note { color: rgba(242, 237, 228, .82); }
+  .st.night .car-meta { color: rgba(242, 237, 228, .7); }
+  .st.night .tag.gray { color: rgba(242, 237, 228, .85); border-color: rgba(242, 237, 228, .5); }
+  .st.night .tag.gold { color: #E3BE6E; border-color: rgba(227, 190, 110, .85); background: rgba(227, 190, 110, .18); }
+  .st.night .hollow .dot { background: var(--night); border-color: rgba(242, 237, 228, .65); }
+  .st.night .empty-row { border-bottom-color: rgba(242, 237, 228, .22); }
+  .st.night .empty-row .st-name { color: rgba(242, 237, 228, .9); }
+  .st.night .car-frame { background: rgba(242, 237, 228, .1); border-color: rgba(242, 237, 228, .35); }
+  .st.night .car img { filter: brightness(.88) saturate(1.02); }
+  .st.night .car::after {
+    content: ""; position: absolute; left: 2px; right: 2px; top: 2px; pointer-events: none;
+    padding-bottom: 125%; z-index: 1;
+    background: radial-gradient(circle at 36% 42%, rgba(227, 190, 110, .32), rgba(227, 190, 110, 0) 48%);
+  }
+  .st.night .car-move { background: rgba(242, 237, 228, .1); color: rgba(242, 237, 228, .85); border-color: rgba(242, 237, 228, .35); }
+  .st.night .car-move option { color: #22303C; }
+  .night-cap {
+    margin: 0 0 4px calc(var(--gutter) * -1); padding: 8px 18px 10px calc(var(--gutter) + 30px);
+    background: linear-gradient(to bottom, var(--bg) 0, var(--night) 100%);
+    font-size: 11px; letter-spacing: 1.4px; color: rgba(242, 237, 228, .85);
+  }
+
+  /* 年度之最 */
+  .record { margin: 34px 0 0; }
+  .sec-title {
+    display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px;
+    font-size: 13px; font-weight: 600; letter-spacing: 2px; color: var(--blue);
+  }
+  .sec-title::after { content: ""; flex: 1 1 auto; height: 1px; background: rgba(29, 78, 137, .22); }
+  .rec-item {
+    display: flex; gap: 10px; align-items: baseline;
+    padding: 11px 0; border-bottom: 1px solid rgba(29, 78, 137, .12);
+    font-size: 13px; line-height: 1.6;
+  }
+  .rec-k { flex: 0 0 auto; font-size: 11px; letter-spacing: 1px; color: var(--gold-ink); min-width: 62px; }
+  .rec-v { flex: 1 1 auto; color: var(--ink); }
+  .rec-v b { font-weight: 600; }
+  .rec-v em { font-style: normal; color: var(--ink2); }
+
+  /* 终点站 2027 */
+  .final {
+    position: relative; margin: 30px 0 0; padding: 26px 18px 24px 30px;
+    border-top: 1px dashed rgba(29, 78, 137, .28);
+  }
+  .final .dot {
+    position: absolute; top: 32px; left: 0; transform: translateX(-50%);
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--bg); border: 2px dashed var(--gold); box-sizing: content-box;
+  }
+  .final-year { font-size: 24px; font-weight: 600; letter-spacing: 2px; color: var(--gold-ink); }
+  .final-sub { margin: 6px 0 0; font-size: 13px; color: var(--ink2); letter-spacing: .5px; }
+  .final-line {
+    margin: 22px 0 0; font-size: 17px; line-height: 1.85; letter-spacing: .3px;
+    font-family: "Songti SC", "STSong", "SimSun", serif; color: var(--ink);
+  }
+  .final-msg { margin: 12px 0 0; font-size: 14px; line-height: 1.8; color: var(--ink2); font-family: "Songti SC", "STSong", "SimSun", serif; }
+  .final-lug { margin: 12px 0 0; font-size: 12px; color: var(--ink2); letter-spacing: .3px; }
+  .final-next {
+    display: flex; align-items: center; gap: 10px; margin-top: 14px;
+    color: var(--gold-ink); font-size: 12px; letter-spacing: 1px;
+  }
+  .final-next .fn-line { flex: 1 1 auto; height: 0; border-top: 1px dashed rgba(227, 190, 110, .55); }
+  .final-next .fn-text { flex: 0 0 auto; }
+
+  /* 统计 */
+  .stats {
+    display: flex; flex-wrap: wrap; gap: 4px 0;
+    margin-top: 26px; padding-top: 20px;
+    border-top: 1px solid rgba(29, 78, 137, .2);
+    font-size: 13px; letter-spacing: .2px; color: var(--ink2);
+  }
+  .stats span { display: inline-flex; align-items: center; }
+  .stats span:not(:last-child)::after {
+    content: "·"; margin: 0 8px; color: rgba(85, 99, 110, .5);
+  }
+  .stats b { font-weight: 600; color: var(--ink); margin-left: 3px; }
+
+  /* 车票实时预览 */
+  .ticket-preview { margin-top: 30px; }
+  .ticket-preview-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .ticket-preview-head span:first-child { font-size: 13px; font-weight: 600; letter-spacing: 2px; color: var(--blue); }
+  .tp-hint { font-size: 11px; color: var(--ink2); letter-spacing: .4px; }
+  .ticket-preview-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+  .ticket-preview-btn img {
+    display: block; width: 100%; max-width: 320px; margin: 0 auto;
+    border: 1px solid rgba(29, 78, 137, .18); border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(34, 48, 60, .12); background: #F7F4EE;
+  }
+
+  /* 底部操作 */
+  .actions { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
+  .act {
+    display: block; width: 100%; min-height: 50px;
+    border-radius: 2px; font-size: 14px; font-weight: 600; letter-spacing: 2px; cursor: pointer;
+    font-family: inherit;
+  }
+  .act.solid { background: var(--blue); border: 1.5px solid var(--blue); color: #F7F4EE; }
+  .act.line { background: transparent; border: 1.5px solid var(--blue); color: var(--blue); }
+  .act.quiet { background: transparent; border: 1px solid rgba(29, 78, 137, .24); color: var(--ink2); font-weight: 500; letter-spacing: 1px; }
+  .act:active { opacity: .72; }
+  .about {
+    margin: 26px 0 0; padding-top: 18px; border-top: 1px solid rgba(29, 78, 137, .14);
+    font-size: 12px; line-height: 1.8; color: var(--ink2); letter-spacing: .2px;
+  }
+  .about b { color: var(--ink); font-weight: 600; }
+
+  /* ================= 抽屉 ================= */
+  .mask {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(18, 22, 27, .45); opacity: 0; pointer-events: none;
+    transition: opacity 260ms ease-out;
+  }
+  .mask.show { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; left: 50%; bottom: 0; z-index: 90;
+    width: 100%; max-width: var(--maxw);
+    max-height: 88vh; max-height: 88svh; overflow-y: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 10px 18px calc(30px + env(safe-area-inset-bottom));
+    background: var(--bg); border-top: 1px solid rgba(29, 78, 137, .25);
+    transform: translate(-50%, 102%);
+    transition: transform 360ms cubic-bezier(.22, .61, .36, 1);
+  }
+  .sheet.show { transform: translate(-50%, 0); }
+  .sheet-grip { width: 40px; height: 4px; background: rgba(29, 78, 137, .25); margin: 0 auto 12px; border-radius: 2px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sheet-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 1px; }
+  .sheet-close {
+    min-width: 44px; min-height: 44px; border: 0; background: none; cursor: pointer;
+    font-size: 13px; color: var(--ink2); letter-spacing: .6px;
+  }
+  .tabs { display: flex; gap: 0; margin: 10px 0 4px; border-bottom: 1px solid rgba(29, 78, 137, .18); }
+  .tab {
+    flex: 1 1 0; min-height: 46px; border: 0; background: none; cursor: pointer;
+    font-size: 13px; letter-spacing: .8px; color: var(--ink2);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab.on { color: var(--blue); font-weight: 600; border-bottom-color: var(--blue); }
+  .pane { display: none; padding-top: 14px; }
+  .pane.on { display: block; }
+  .hint { margin: 6px 0 14px; font-size: 12px; line-height: 1.7; color: var(--ink2); }
+  .pick-big {
+    display: block; width: 100%; min-height: 50px;
+    border: 0; border-radius: 2px; background: var(--blue); color: #F7F4EE;
+    font-size: 15px; font-weight: 600; letter-spacing: 1px; cursor: pointer;
+  }
+  .pick-row { display: flex; gap: 8px; margin-top: 10px; }
+  .pick-row .act { min-height: 44px; font-size: 13px; letter-spacing: 1px; }
+  .field { margin-top: 16px; }
+  .field-label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--ink2); letter-spacing: .4px; }
+  .txt {
+    width: 100%; min-height: 44px; padding: 0 10px;
+    border: 1px solid rgba(29, 78, 137, .28); border-radius: 2px;
+    background: transparent; color: var(--ink); font-family: inherit; font-size: 15px;
+  }
+  .fares { display: flex; gap: 8px; }
+  .fares .txt { flex: 1 1 0; min-width: 0; }
+  .tpl-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .tpl {
+    display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+    width: 100%; min-height: 56px; padding: 10px 12px; text-align: left;
+    border: 1px solid rgba(29, 78, 137, .26); border-radius: 2px; background: rgba(255, 255, 255, .4);
+    cursor: pointer;
+  }
+  .tpl b { font-size: 14px; font-weight: 600; letter-spacing: .6px; }
+  .tpl span { font-size: 11px; color: var(--ink2); letter-spacing: .2px; }
+  .tpl.on { border-color: var(--blue); background: rgba(29, 78, 137, .08); }
+
+  /* 分月确认 */
+  .bulkbar {
+    position: sticky; top: 0; z-index: 4; background: var(--bg);
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 8px 0 10px; border-bottom: 1px solid rgba(29, 78, 137, .16); margin-bottom: 10px;
+  }
+  .bulkbar .cnt { font-size: 12px; color: var(--ink2); letter-spacing: .2px; }
+  .bulkbar select {
+    min-height: 40px; padding: 0 8px; border-radius: 2px;
+    border: 1px solid rgba(29, 78, 137, .3); background: #FFFDF8;
+    font-family: inherit; font-size: 13px; color: var(--ink);
+  }
+  .mini {
+    min-height: 40px; padding: 0 12px; border-radius: 2px; cursor: pointer;
+    border: 1px solid rgba(29, 78, 137, .3); background: transparent;
+    color: var(--blue); font-size: 12px; letter-spacing: .4px;
+  }
+  .mini.solid { background: var(--blue); color: #F7F4EE; border-color: var(--blue); }
+  .mini:disabled { opacity: .45; cursor: default; }
+  .mgroup { margin-bottom: 14px; }
+  .mgroup-head {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+    font-size: 12px; color: var(--ink2); letter-spacing: .4px;
+  }
+  .mgroup-head b { font-size: 14px; color: var(--ink); font-weight: 600; }
+  .mgroup-head .pickall { margin-left: auto; }
+  .mthumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .thumb { position: relative; margin: 0; }
+  .thumb button {
+    display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer;
+  }
+  .thumb img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: var(--paper); border: .5px solid rgba(29, 78, 137, .2); }
+  .thumb .sel {
+    position: absolute; inset: 0; background: rgba(29, 78, 137, .34);
+    border: 2px solid var(--blue); display: none;
+  }
+  .thumb.picked .sel { display: block; }
+  .thumb .mk-no {
+    position: absolute; left: 2px; top: 2px; z-index: 2;
+    min-width: 16px; height: 16px; padding: 0 3px;
+    background: var(--blue); color: #FFF; font-size: 10px; line-height: 16px; text-align: center;
+  }
+  .note-input {
+    width: 100%; margin-top: 4px; min-height: 40px; padding: 0 8px;
+    border: 1px solid rgba(29, 78, 137, .24); border-radius: 2px;
+    background: transparent; font-family: inherit; font-size: 13px; color: var(--ink);
+  }
+  .cat-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .cat-row img { flex: 0 0 34px; width: 34px; height: 34px; object-fit: cover; border: .5px solid rgba(29, 78, 137, .2); }
+  .cat-row .txt { min-height: 40px; font-size: 13px; }
+
+  /* ================= 灯箱 ================= */
+  .lb {
+    position: fixed; inset: 0; z-index: 140; background: rgba(12, 15, 19, .94);
+    display: none; flex-direction: column;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .lb.show { display: flex; }
+  .lb-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 10px 16px; color: rgba(247, 244, 238, .9);
+  }
+  .lb-head .cap { font-size: 13px; letter-spacing: .3px; }
+  .lb-close {
+    min-width: 44px; min-height: 44px; border: 0; background: transparent;
+    color: rgba(247, 244, 238, .9); font-size: 13px; letter-spacing: .6px; cursor: pointer;
+  }
+  .lb-body { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .lb-body img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .lb-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+    color: rgba(247, 244, 238, .8); font-size: 12px;
+  }
+  .lb-foot button {
+    min-height: 44px; padding: 0 14px; border-radius: 2px;
+    border: 1px solid rgba(247, 244, 238, .4); background: transparent;
+    color: #F7F4EE; font-size: 13px; letter-spacing: .6px; cursor: pointer;
+  }
+
+  /* ================= 预览弹窗 ================= */
+  .pv {
+    position: fixed; inset: 0; z-index: 150; background: rgba(18, 22, 27, .88);
+    display: none; flex-direction: column;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .pv.show { display: flex; }
+  .pv-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 14px; color: #F7F4EE;
+  }
+  .pv-head h3 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 1px; }
+  .pv-head button {
+    min-width: 44px; min-height: 44px; border: 0; background: transparent;
+    color: #F7F4EE; font-size: 13px; cursor: pointer; letter-spacing: .6px;
+  }
+  .pv-body { flex: 1 1 auto; overflow-y: auto; padding: 4px 14px 8px; display: flex; flex-direction: column; align-items: center; }
+  .pv-body img { display: block; width: 100%; max-width: 420px; border-radius: 2px; background: #F7F4EE; }
+  .pv-tip {
+    margin: 12px 0 0; font-size: 13px; line-height: 1.7; color: rgba(247, 244, 238, .92);
+    text-align: center; letter-spacing: .3px;
+  }
+  .pv-tip b { color: #FFF; font-weight: 600; }
+  .pv-foot { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+  .pv-row { display: flex; gap: 8px; }
+  .pv-row button { flex: 1 1 0; }
+  .pv-btn {
+    min-height: 46px; border-radius: 2px; cursor: pointer;
+    border: 1px solid rgba(247, 244, 238, .45); background: transparent;
+    color: #F7F4EE; font-size: 13px; letter-spacing: .8px;
+  }
+  .pv-btn.solid { background: #F7F4EE; border-color: #F7F4EE; color: #22303C; font-weight: 600; }
+
+  /* ================= 提示 ================= */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 200;
+    max-width: 84%; padding: 10px 16px;
+    background: #22303C; color: #F7F4EE;
+    font-size: 13px; line-height: 1.5; letter-spacing: .2px; text-align: center;
+    border-radius: 2px; opacity: 0; pointer-events: none;
+    transform: translate(-50%, 14px);
+    transition: opacity 240ms ease-out, transform 240ms ease-out;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.undo { pointer-events: auto; }
+  .toast .undo-btn {
+    margin-left: 10px; border: 0; background: none; color: #E3BE6E;
+    font-size: 13px; text-decoration: underline; cursor: pointer; letter-spacing: .4px;
+  }
+
+  /* ================= 浮动按钮 ================= */
+  .fab {
+    position: fixed; right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 70;
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 1px solid rgba(29, 78, 137, .3); background: rgba(247, 244, 238, .94);
+    color: var(--blue); font-size: 17px; cursor: pointer;
+    display: none; align-items: center; justify-content: center;
+    box-shadow: 0 2px 10px rgba(34, 48, 60, .12);
+  }
+  .fab.show { display: flex; }
+  .fab svg { width: 20px; height: 20px; }
+
+  /* ================= 桌面 ================= */
+  @media (min-width: 700px) {
+    body {
+      background: #EFEAE0;
+      background-image:
+        repeating-linear-gradient(to bottom, rgba(29, 78, 137, .05) 0, rgba(29, 78, 137, .05) 1px, transparent 1px, transparent 26px);
+    }
+    body::before {
+      content: "G"; position: fixed; left: 4vw; top: 50%; transform: translateY(-50%);
+      font-size: 42vw; line-height: 1; font-weight: 700; color: rgba(29, 78, 137, .045);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: "年度总结 · 12 站"; position: fixed; right: 4vw; top: 50%;
+      transform: translateY(-50%) rotate(90deg); transform-origin: center;
+      font-size: 12px; letter-spacing: 6px; color: rgba(29, 78, 137, .28); pointer-events: none;
+    }
+    .app {
+      box-shadow: 0 6px 40px rgba(34, 48, 60, .14);
+      border-left: 1px solid rgba(29, 78, 137, .1);
+      border-right: 1px solid rgba(29, 78, 137, .1);
+    }
+  }
+  @media (max-width: 360px) {
+    .hero-ticket-no { font-size: 36px; letter-spacing: 4px; }
+    .dial { flex-basis: 68px; width: 68px; height: 68px; }
+    .hero-title { font-size: 19px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+  }
+
+  /* ================= 统计分隔（4.12：不用 ::after，避免行尾 ·） ================= */
+  .stats { gap: 6px 14px; }
+  .stats span::after { content: none !important; }
+
+  /* ================= 编辑态提示条 ================= */
+  .edit-bar {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    top: calc(64px + env(safe-area-inset-top)); z-index: 92;
+    display: none; align-items: center; gap: 10px;
+    max-width: 480px; width: calc(100% - 20px);
+    padding: 8px 12px; box-sizing: border-box;
+    background: var(--blue); color: #F7F4EE;
+    font-size: 12px; letter-spacing: .6px; border-radius: 2px;
+  }
+  body.editing .edit-bar { display: flex; }
+  .edit-bar span { flex: 1 1 auto; }
+  .edit-bar button {
+    min-height: 36px; padding: 0 12px; border-radius: 2px;
+    border: 1px solid rgba(247, 244, 238, .6); background: transparent;
+    color: #F7F4EE; font-family: inherit; font-size: 12px; letter-spacing: .6px; cursor: pointer;
+  }
+
+  /* ================= 第三步：站名 / 状态 / 站记 ================= */
+  .mrow {
+    border: 1px solid rgba(29, 78, 137, .18);
+    border-radius: 2px; padding: 10px 10px 12px; margin-bottom: 10px;
+    background: #FFFDF8;
+  }
+  .mrow-head { display: flex; align-items: center; gap: 8px; }
+  .mrow-head .st-idx { flex: 0 0 auto; }
+  .mrow .mname {
+    flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 8px;
+    border: 1px solid rgba(29, 78, 137, .24); border-radius: 2px;
+    background: transparent; font-family: inherit; font-size: 14px; color: var(--ink);
+  }
+  .mrow-cnt { flex: 0 0 auto; font-size: 11px; color: var(--ink2); letter-spacing: .3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    min-height: 34px; padding: 0 12px; border-radius: 17px;
+    border: 1px solid rgba(29, 78, 137, .3); background: transparent;
+    color: var(--ink2); font-family: inherit; font-size: 12px; letter-spacing: .4px; cursor: pointer;
+  }
+  .chip.on {
+    background: var(--blue); border-color: var(--blue); color: #F7F4EE; font-weight: 600;
+  }
+  .chip.flag.on { background: var(--gold-deep, #8A6620); border-color: #8A6620; }
+  .mrow .note-input { margin-top: 8px; }
+
+  /* ================= 站点目录面板 ================= */
+  .dir-panel {
+    position: fixed; inset: 0; z-index: 130;
+    background: rgba(12, 15, 19, .45);
+    display: none;
+  }
+  .dir-panel.show { display: block; }
+  .dir-head {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    top: calc(10px + env(safe-area-inset-top));
+    width: calc(100% - 20px); max-width: 460px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; background: #FFFDF8; border-radius: 2px;
+    font-size: 13px; letter-spacing: .8px; color: var(--ink);
+  }
+  .dir-head button {
+    min-height: 40px; padding: 0 12px; border-radius: 2px;
+    border: 1px solid rgba(29, 78, 137, .3); background: transparent;
+    color: var(--blue); font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .dir-list {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    top: calc(70px + env(safe-area-inset-top));
+    width: calc(100% - 20px); max-width: 460px; box-sizing: border-box;
+    max-height: calc(100vh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+    background: #FFFDF8; border-radius: 2px;
+    padding: 6px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+  .dir-list button {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    min-height: 48px; padding: 0 14px; box-sizing: border-box;
+    border: 0; border-bottom: 1px solid rgba(29, 78, 137, .1);
+    background: transparent; font-family: inherit; text-align: left; cursor: pointer;
+  }
+  .dir-list button .num { flex: 0 0 28px; font-size: 11px; color: var(--ink2); letter-spacing: 1px; }
+  .dir-list button .dn { flex: 1 1 auto; font-size: 14px; color: var(--ink); }
+  .dir-list button .dd { flex: 0 0 auto; font-size: 11px; color: var(--ink2); }
+  .dir-list button:active { background: rgba(29, 78, 137, .06); }
+  .dir-list .jumpend { border-bottom: 0; }
+  .dir-list .jumpend .dn { color: var(--gold-ink, #8A6620); }
+
+  /* 灯箱底栏保存按钮 */
+  .lb-foot .lb-save {
+    min-height: 44px; padding: 0 14px; border-radius: 2px;
+    border: 1px solid rgba(247, 244, 238, .4); background: transparent;
+    color: #F7F4EE; font-size: 13px; letter-spacing: .6px; cursor: pointer;
+  }
+
+/* 编辑态才显示的重控件（下拉/删除/换封面），展示态完全隐藏 */
+.car-move.edit-only { display: none; }
+body.editing .car-move.edit-only { display: block; }
+.st.night body.editing .car-move.edit-only { display: block; }
+
+</style>
+</head>
+
+<body>
+<div class="app">
+
+  <!-- 吸顶报站条 -->
+  <header class="board" id="board" aria-hidden="true">
+    <button class="board-icon" id="dirBtn" type="button">目录</button>
+    <div class="board-mid">
+      <span class="board-text" id="boardText">前方到站：1 月</span>
+      <span class="board-sub" id="boardSub">00 / 12</span>
+    </div>
+    <span class="board-speed"><em id="boardSpeed">0</em><i>km/h</i></span>
+    <button class="board-icon" id="editBtn" type="button">编辑</button>
+    <div class="board-line"><span id="boardProg"></span></div>
+  </header>
+
+  <!-- 首屏 -->
+  <section class="hero" id="hero" data-year="2026">
+    <div class="hero-main">
+      <div class="hero-ticket hero-fade" id="heroTicket">
+        <div class="hero-ticket-head">
+          <span class="hero-ticket-no num" id="trainNo">G2026</span>
+          <span class="hero-ticket-sub" id="heroTicketSub">年度总结 · 全程 12 站</span>
+        </div>
+        <div class="train-stage" id="trainStage">
+        <div class="train-wrap">
+          <div class="train" id="train" aria-hidden="true">
+            <div class="train-body">
+              <div class="train-panto"></div>
+              <div class="train-windows"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="train-door"></div>
+              <div class="train-cab"></div>
+              <div class="train-band"></div>
+              <div class="train-band gold"></div>
+            </div>
+            <div class="train-nose"></div>
+            <div class="train-rail"></div>
+            <div class="train-platform"></div>
+          </div>
+          <svg class="dial" viewBox="0 0 140 140" aria-hidden="true">
+            <circle cx="70" cy="70" r="58" fill="none" stroke="rgba(29,78,137,.25)" stroke-width="1"></circle>
+            <g id="dialTicks"></g>
+            <line id="needle" x1="70" y1="70" x2="70" y2="26" stroke="#1D4E89" stroke-width="2.5" stroke-linecap="round" transform="rotate(-120 70 70)"></line>
+            <circle cx="70" cy="70" r="3.5" fill="#1D4E89"></circle>
+            <text x="70" y="122" text-anchor="middle" font-size="10" fill="#55636E" font-family="-apple-system,PingFang SC,sans-serif">0-350</text>
+          </svg>
+        </div>
+      </div>
+      <div class="hero-ticket-foot">
+        <span class="num" id="ticketStart">2026.01.01</span>
+        <span class="hero-ticket-arrow">──▶</span>
+        <span class="num" id="ticketEnd">2026.12.31</span>
+      </div>
+    </div>
+      <h2 class="hero-title" id="heroTitle">把你的 2026，画成一条高铁线</h2>
+      <p class="hero-sub">12 个月 = 12 个站，照片 = 乘客。选几张照片，生成一张你的年度车票。</p>
+      <p class="hero-privacy">照片只在这台设备上处理，不会上传。</p>
+    </div>
+    <div class="hero-foot">
+      <p class="load-count" id="heroCost">约 3 分钟 · 可只用文字</p>
+      <p class="load-count" id="loadCount">已装载 0 位乘客</p>
+      <button class="go" id="goBtn" type="button">选照片，开始装车</button>
+      <button class="ghost" id="demoBtn" type="button">先看一趟示例</button>
+      <div class="dock">
+        <button class="dock-btn" id="pickBtn" type="button">选照片</button>
+        <button class="dock-btn" id="setBtn" type="button">站点设置</button>
+        <button class="dock-btn" id="tplBtn" type="button">用模板</button>
+      </div>
+    </div>
+    <p class="hero-hint">向下滑 · 全程 12 站</p>
+  </section>
+
+  <!-- 线路 -->
+  <main class="route" id="route">
+    <div class="rail-base" id="railBase" aria-hidden="true"></div>
+    <div class="rail-prog" id="railProg" aria-hidden="true"></div>
+    <div class="train-veh" id="trainVeh" aria-hidden="true">
+      <svg class="tv-svg" viewBox="0 0 44 250" preserveAspectRatio="none">
+        <defs>
+          <clipPath id="tvClip"><path d="M4,8 H40 V196 L32,238 H12 L4,196 Z"/></clipPath>
+          <linearGradient id="tvBodyG" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#FDFAF3"/>
+            <stop offset="0.14" stop-color="#F3EDE1"/>
+            <stop offset="0.5" stop-color="#E5DECE"/>
+            <stop offset="0.82" stop-color="#D1C8B3"/>
+            <stop offset="1" stop-color="#B4AA94"/>
+          </linearGradient>
+          <linearGradient id="tvShadeG" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/>
+            <stop offset="0.26" stop-color="#FFFFFF" stop-opacity="0"/>
+            <stop offset="0.66" stop-color="#22303C" stop-opacity="0.05"/>
+            <stop offset="1" stop-color="#1A242E" stop-opacity="0.26"/>
+          </linearGradient>
+          <linearGradient id="tvGlassG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#5B748C"/>
+            <stop offset="0.4" stop-color="#354A5E"/>
+            <stop offset="1" stop-color="#1C2A36"/>
+          </linearGradient>
+          <linearGradient id="tvSkirtG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#CEC6B2"/>
+            <stop offset="1" stop-color="#B2A992"/>
+          </linearGradient>
+          <filter id="tvSoft" x="-40%" y="-15%" width="180%" height="140%">
+            <feGaussianBlur stdDeviation="2.4"/>
+          </filter>
+        </defs>
+        <path d="M4,8 H40 V196 L32,238 H12 L4,196 Z" transform="translate(3.6,5.2)" fill="#22303C" opacity="0.16" filter="url(#tvSoft)"/>
+        <path d="M4,8 H40 V196 L32,238 H12 L4,196 Z" transform="translate(1.8,2.6)" fill="#22303C" opacity="0.1"/>
+        <path d="M4,8 H40 V196 L32,238 H12 L4,196 Z" fill="url(#tvBodyG)" stroke="#A69D8B" stroke-width="0.9"/>
+        <g clip-path="url(#tvClip)">
+          <rect x="0" y="8" width="44" height="7" fill="#C9C0AC"/>
+          <rect x="0" y="8" width="44" height="1.6" fill="#FCF8F0"/>
+          <rect x="0" y="15" width="44" height="0.9" fill="#A39A88" opacity="0.65"/>
+          <rect x="0" y="0" width="44" height="250" fill="url(#tvShadeG)"/>
+          <g fill="url(#tvGlassG)">
+            <rect x="4.8" y="26" width="5.6" height="11" rx="0.6"/>
+            <rect x="12.4" y="26" width="5.6" height="11" rx="0.6"/>
+            <rect x="26" y="26" width="5.6" height="11" rx="0.6"/>
+            <rect x="33.6" y="26" width="5.6" height="11" rx="0.6"/>
+          </g>
+          <g fill="#BACCDA" opacity="0.5">
+            <rect x="5.3" y="26.7" width="4.6" height="1.8"/>
+            <rect x="12.9" y="26.7" width="4.6" height="1.8"/>
+            <rect x="26.5" y="26.7" width="4.6" height="1.8"/>
+            <rect x="34.1" y="26.7" width="4.6" height="1.8"/>
+          </g>
+          <rect x="19.2" y="20" width="5.6" height="46" fill="#EBE5D6" stroke="#A39A88" stroke-width="0.5"/>
+          <rect x="20" y="24" width="4" height="9" fill="url(#tvGlassG)"/>
+          <rect x="19.2" y="46" width="5.6" height="0.6" fill="#A39A88" opacity="0.8"/>
+          <rect x="0" y="70.4" width="44" height="0.8" fill="#E3BE6E" opacity="0.7"/>
+          <rect x="0" y="72" width="44" height="12" fill="#1D4E89"/>
+          <rect x="0" y="72" width="44" height="1.4" fill="#3D6FA9" opacity="0.55"/>
+          <rect x="0" y="82.4" width="44" height="1.6" fill="#123A66" opacity="0.6"/>
+          <rect x="0" y="84" width="44" height="112" fill="url(#tvSkirtG)"/>
+          <rect x="0" y="83.4" width="44" height="0.9" fill="#A39A88" opacity="0.8"/>
+          <g opacity="0.45" fill="#A39A88">
+            <rect x="0" y="118" width="44" height="0.7"/>
+            <rect x="0" y="152" width="44" height="0.7"/>
+            <rect x="21.4" y="84" width="0.7" height="106"/>
+          </g>
+          <path d="M12,200 H32 L30.4,222 H13.6 Z" fill="url(#tvGlassG)"/>
+          <path d="M12.6,200.6 H21.4 L20.9,205 H13.1 Z" fill="#BACCDA" opacity="0.42"/>
+          <rect x="17.6" y="226" width="8.8" height="4.6" rx="0.8" fill="#1D4E89" opacity="0.85"/>
+          <rect x="15.2" y="230.6" width="4" height="3.4" rx="0.8" fill="#FFF6E0" opacity="0.92"/>
+          <rect x="24.8" y="230.6" width="4" height="3.4" rx="0.8" fill="#FFF6E0" opacity="0.92"/>
+          <rect x="0" y="8" width="1.4" height="230" fill="#FFFDF7" opacity="0.5"/>
+          <rect x="38.6" y="8" width="3" height="188" fill="#22303C" opacity="0.12"/>
+        </g>
+        <path d="M4.5,8.4 V195.6" stroke="#FFFDF7" stroke-width="1" opacity="0.7"/>
+        <path d="M39.5,8.4 V195.8" stroke="#8C8371" stroke-width="1.1" opacity="0.5"/>
+        <g>
+          <rect x="24.4" y="126" width="13.6" height="34" rx="1.6" fill="#CDC5B2" stroke="#A39A88" stroke-width="0.8"/>
+          <rect x="24.4" y="164" width="13.6" height="34" rx="1.6" fill="#CDC5B2" stroke="#A39A88" stroke-width="0.8"/>
+          <rect x="24.4" y="126" width="13.6" height="1.3" fill="#F1EBDE" opacity="0.9"/>
+          <rect x="24.4" y="164" width="13.6" height="1.3" fill="#F1EBDE" opacity="0.9"/>
+          <rect x="24.4" y="156" width="13.6" height="1.1" fill="#8F8674" opacity="0.5"/>
+          <rect x="24.4" y="194" width="13.6" height="1.1" fill="#8F8674" opacity="0.5"/>
+        </g>
+        <g fill="#2E3A46" stroke="#8C98A4" stroke-width="0.7">
+          <circle cx="31.6" cy="134" r="5.6"/>
+          <circle cx="31.6" cy="150" r="5.6"/>
+          <circle cx="31.6" cy="172" r="5.6"/>
+          <circle cx="31.6" cy="188" r="5.6"/>
+        </g>
+        <g fill="#A7B0B8">
+          <circle cx="31.6" cy="134" r="1.9"/>
+          <circle cx="31.6" cy="150" r="1.9"/>
+          <circle cx="31.6" cy="172" r="1.9"/>
+          <circle cx="31.6" cy="188" r="1.9"/>
+        </g>
+      </svg>
+    </div>
+
+    <section class="legend open" id="legend">
+      <button class="legend-toggle" id="legendToggle" type="button">
+        <span>图例 · 这些符号是什么意思</span><span id="legendArrow">收起</span>
+      </button>
+      <div class="legend-body">
+        <div class="legend-row"><b>◆ 改签</b><span>计划变了</span></div>
+        <div class="legend-row"><b>○ 暂缓开通</b><span>这件事没发生</span></div>
+        <div class="legend-row"><b>晚点</b><span>迟到了，但还是到了</span></div>
+        <div class="legend-row"><b>夜间行驶</b><span>难熬的一个月</span></div>
+      </div>
+    </section>
+
+    <div id="stationsHost"></div>
+  </main>
+</div>
+
+<!-- 遮罩 -->
+<div class="mask" id="mask"></div>
+
+<!-- 设置抽屉 -->
+<section class="sheet" id="sheet" aria-hidden="true" role="dialog" aria-label="装载与站点设置">
+  <div class="sheet-grip"></div>
+  <div class="sheet-head">
+    <h2 id="sheetTitle">装车 · 分月 · 盖章</h2>
+    <button class="sheet-close" id="sheetClose" type="button">收起</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button class="tab on" id="tabPick" type="button" data-pane="panePick">1 装车</button>
+    <button class="tab" id="tabMonth" type="button" data-pane="paneMonth">2 分月</button>
+    <button class="tab" id="tabStamp" type="button" data-pane="paneStamp">3 盖章</button>
+  </div>
+
+  <div class="pane on" id="panePick">
+    <p class="hint">选几张照片当乘客。按拍摄时间自动分月，你也可以在下一步整体改。</p>
+    <button class="pick-big" id="pickBig" type="button">选择照片（最多 30 张）</button>
+    <div class="pick-row">
+      <button class="act line" id="pickAppend" type="button">追加照片</button>
+      <button class="act quiet" id="pickReplace" type="button">替换照片</button>
+    </div>
+    <p class="hint" id="pickState">还没有装载乘客。</p>
+    <div class="field">
+      <span class="field-label">预设模板（点一个，12 站的名字直接好）</span>
+      <div class="tpl-list" id="tplList"></div>
+    </div>
+  </div>
+
+  <div class="pane" id="paneMonth">
+    <p class="hint" id="monthHint">这些照片大多在 11 月，对吗？点缩略图多选，再批量移到别的月份。</p>
+    <div class="bulkbar">
+      <span class="cnt" id="selCount">已选 0 张</span>
+      <select id="bulkTarget" aria-label="目标月份"></select>
+      <button class="mini solid" id="bulkMove" type="button">移到</button>
+      <button class="mini" id="bulkClear" type="button">清空选择</button>
+    </div>
+    <div id="confirmHost"></div>
+  </div>
+
+  <div class="pane" id="paneStamp">
+    <p class="hint">站名用 2-4 字的状态词（如开号、交稿、断更）。留空就显示月份，不会出现真实城市名。</p>
+    <div id="monthRows"></div>
+    <div class="field">
+      <span class="field-label">乘车人 / 称呼</span>
+      <input class="txt" id="riderInput" type="text" maxlength="12" placeholder="你的名字或昵称">
+    </div>
+    <div class="field">
+      <span class="field-label">行李清单（今年带走的东西）</span>
+      <input class="txt" id="luggageInput" type="text" maxlength="30" placeholder="耳机 · 工牌 · 瑜伽垫">
+    </div>
+    <div class="field">
+      <span class="field-label">票价（三个短词）</span>
+      <div class="fares">
+        <input class="txt" id="fare0" type="text" maxlength="8" placeholder="一个周末">
+        <input class="txt" id="fare1" type="text" maxlength="8" placeholder="三次失眠">
+        <input class="txt" id="fare2" type="text" maxlength="8" placeholder="半数社交">
+      </div>
+    </div>
+    <div class="field">
+      <span class="field-label">结尾寄语</span>
+      <input class="txt" id="msgInput" type="text" maxlength="40" placeholder="这一年，值得被记下来。">
+    </div>
+    <div class="field">
+      <span class="field-label">年份（车次号随年份变化）</span>
+      <input class="txt" id="yearInput" type="number" min="2000" max="2100" step="1" inputmode="numeric">
+    </div>
+    <div class="field" id="captionBox"></div>
+    <div class="pick-row" style="margin-top:20px">
+      <button class="act quiet" id="clearAll" type="button">清空这趟车</button>
+      <button class="act solid" id="goFromSheet" type="button">发车</button>
+    </div>
+  </div>
+</section>
+
+<!-- 灯箱 -->
+<div class="lb" id="lb" role="dialog" aria-label="查看照片">
+  <div class="lb-head">
+    <span class="cap" id="lbCap">照片</span>
+    <button class="lb-close" id="lbClose" type="button">关闭</button>
+  </div>
+  <div class="lb-body" id="lbBody"><img id="lbImg" alt=""></div>
+  <div class="lb-foot">
+    <button id="lbPrev" type="button">上一张</button>
+    <span id="lbIdx">1 / 1</span>
+    <button id="lbNext" type="button">下一张</button>
+  </div>
+</div>
+
+<!-- 成片预览 -->
+<div class="pv" id="pv" role="dialog" aria-label="成片预览">
+  <div class="pv-head">
+    <h3 id="pvTitle">我的年度车票</h3>
+    <button id="pvClose" type="button">关闭</button>
+  </div>
+  <div class="pv-body">
+    <img id="pvImg" alt="年度车票">
+    <p class="pv-tip" id="pvTip">手机：<b>长按图片保存到相册</b><br>桌面：点下面的按钮下载</p>
+  </div>
+  <div class="pv-foot">
+    <div class="pv-row">
+      <button class="pv-btn" id="pvPoster" type="button">看看年度海报</button>
+      <button class="pv-btn" id="pvCopy" type="button">复制分享文案</button>
+    </div>
+    <div class="pv-row">
+      <button class="pv-btn solid" id="pvDownload" type="button">下载图片</button>
+      <button class="pv-btn" id="pvShare" type="button" style="display:none">分享图片</button>
+    </div>
+  </div>
+</div>
+
+<!-- 浮动编辑 -->
+<button class="fab" id="fab" type="button" aria-label="编辑">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="14" width="13" height="6" fill="none" stroke="currentColor" stroke-width="1.6"></rect><path d="M17 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.6"></path><rect x="7" y="16" width="3" height="2" fill="currentColor"></rect></svg>
+</button>
+
+<input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/heic,image/heif" multiple hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SANS = '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+  var SERIF = '"Songti SC","STSong","SimSun",serif';
+  var MAX_PHOTOS = 30;
+  var HINT_MIN = 4;
+  var PER_MONTH = 6;
+  var DISP_MAX = 800;
+  var LS_KEY = 'gannual_v2_text';
+  var DB_NAME = 'gannual_v2';
+  var DB_STORE = 'thumbs';
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var on = function (el, ev, fn, opt) { if (el) el.addEventListener(ev, fn, opt || false); };
+  var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  function debounce(fn, wait) {
+    var t = 0;
+    return function () {
+      var args = arguments, self = this;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(self, args); }, wait);
+    };
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  var reduceMotion = false;
+  try {
+    reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) { reduceMotion = false; }
+
+  var nowYear = new Date().getFullYear();
+
+  var TEMPLATES = [
+    {
+      key: 'work', name: '打工版',
+      desc: '开号 / 交稿 / 断更 / 换轨 / 上线 / 收车',
+      words: ['开号', '立项', '赶工', '交稿', '复盘', '换轨', '上线', '迭代', '加班', '冲量', '结算', '收车']
+    },
+    {
+      key: 'school', name: '学生版',
+      desc: '开学 / 考试 / 实习 / 毕业 / 搬家 / 上岸',
+      words: ['开学', '赶课', '期中', '考试', '实习', '答辩', '毕业', '搬家', '入职', '试用', '上岸', '放假']
+    },
+    {
+      key: 'free', name: '自由职业版',
+      desc: '接单 / 拖稿 / 断更 / 复更 / 结算 / 过年',
+      words: ['接单', '开工', '拖稿', '断更', '复更', '赶稿', '结算', '岔气', '休整', '旺季', '尾款', '过年']
+    }
+  ];
+
+  var STATUS_LIST = ['顺利', '正常', '难熬'];
+
+  function blankMonth() {
+    return { name: '', status: '正常', rebook: false, suspend: false, late: false, note: '' };
+  }
+
+  var state = {
+    year: nowYear,
+    photos: [],
+    months: (function () { var a = []; for (var i = 0; i < 12; i++) a.push(blankMonth()); return a; })(),
+    rider: '',
+    luggage: '',
+    fares: ['', '', ''],
+    message: '',
+    demo: false,
+    started: false,
+    editing: false,
+    touring: false,
+    tourToken: 0,
+    template: ''
+  };
+
+  var uidSeq = 0;
+  function nextId() { uidSeq += 1; return 'p' + Date.now().toString(36) + '_' + uidSeq; }
+
+  function monthName(i) {
+    var n = String(state.months[i].name || '').trim();
+    return n || ((i + 1) + ' 月');
+  }
+  function monthNameClean(i) {
+    var n = String(state.months[i].name || '').trim();
+    if (!n) return (i + 1) + ' 月';
+    return /站$/.test(n) ? n : n;
+  }
+  function lateMinOf(m) { return [7, 12, 23, 47][m % 4]; }
+  function isNight(m) { return state.months[m].status === '难熬'; }
+
+  /* ---------------- 提示条 ---------------- */
+  var toastEl = $('#toast');
+  var toastTimer = 0;
+  function toast(msg, undoFn, duration) {
+    if (!toastEl) return;
+    toastEl.innerHTML = esc(msg) + (undoFn ? '<button class="undo-btn" type="button">撤销</button>' : '');
+    toastEl.classList.add('show');
+    toastEl.classList.toggle('undo', !!undoFn);
+    if (undoFn) {
+      var b = toastEl.querySelector('.undo-btn');
+      if (b) b.addEventListener('click', function () {
+        undoFn();
+        toastEl.classList.remove('show', 'undo');
+      });
+    }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove('show', 'undo');
+    }, duration || (undoFn ? 5200 : 2400));
+  }
+
+  /* ---------------- 本地持久化：文本 ---------------- */
+  function saveText() {
+    try {
+      var data = {
+        year: state.year,
+        months: state.months,
+        rider: state.rider,
+        luggage: state.luggage,
+        fares: state.fares,
+        message: state.message,
+        demo: state.demo,
+        started: state.started,
+        template: state.template,
+        photos: state.photos.map(function (p) {
+          return { id: p.id, month: p.month, caption: p.caption, demo: !!p.demo };
+        })
+      };
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+    } catch (e) { /* 存储不可用时静默降级 */ }
+  }
+  function loadText() {
+    var raw = null;
+    try { raw = localStorage.getItem(LS_KEY); } catch (e) { raw = null; }
+    if (!raw) return null;
+    try {
+      var d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return null;
+      return d;
+    } catch (e) { return null; }
+  }
+
+  /* ---------------- 本地持久化：缩略图 IndexedDB ---------------- */
+  var dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      var req;
+      try {
+        if (!window.indexedDB) { reject(new Error('no idb')); return; }
+        req = window.indexedDB.open(DB_NAME, 1);
+      } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('idb error')); };
+    });
+    return dbPromise;
+  }
+  function idbPut(key, blob) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put(blob, key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function idbGet(key) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction(DB_STORE, 'readonly');
+        var r = tx.objectStore(DB_STORE).get(key);
+        r.onsuccess = function () { resolve(r.result || null); };
+        r.onerror = function () { resolve(null); };
+      });
+    });
+  }
+  function idbDelete(key) {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).delete(key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { resolve(false); };
+      });
+    }).catch(function () { return false; });
+  }
+  function idbClear() {
+    return openDB().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).clear();
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { resolve(false); };
+      });
+    }).catch(function () { return false; });
+  }
+
+  /* ---------------- 图片工具 ---------------- */
+  function downsampleBlob(url, maxSide, quality) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          var scale = Math.min(1, maxSide / Math.max(w, h));
+          var tw = Math.max(1, Math.round(w * scale));
+          var th = Math.max(1, Math.round(h * scale));
+          var cv = document.createElement('canvas');
+          cv.width = tw;
+          cv.height = th;
+          var ctx = cv.getContext('2d');
+          ctx.fillStyle = '#F7F4EE';
+          ctx.fillRect(0, 0, tw, th);
+          ctx.drawImage(img, 0, 0, tw, th);
+          if (cv.toBlob) {
+            cv.toBlob(function (b) { resolve(b || null); }, 'image/jpeg', quality || 0.84);
+          } else {
+            resolve(null);
+          }
+        } catch (e) { resolve(null); }
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = url;
+    });
+  }
+
+  function readExifAscii(dv, entryOff, base, little) {
+    try {
+      var count = dv.getUint32(entryOff + 4, little);
+      if (count > 64) return '';
+      var valOff = count <= 4 ? entryOff + 8 : base + dv.getUint32(entryOff + 8, little);
+      var s = '';
+      for (var i = 0; i < count; i++) {
+        var c = dv.getUint8(valOff + i);
+        if (c === 0) break;
+        s += String.fromCharCode(c);
+      }
+      return s;
+    } catch (e) { return ''; }
+  }
+
+  function parseTiffDate(dv, base) {
+    var little = dv.getUint16(base) === 0x4949;
+    function u16(o) { return dv.getUint16(o, little); }
+    function u32(o) { return dv.getUint32(o, little); }
+    var ifd0 = base + u32(base + 4);
+    var entries = u16(ifd0);
+    if (!entries || entries > 200) return null;
+    var exifPtr = 0, dateStr = '';
+    for (var i = 0; i < entries; i++) {
+      var e = ifd0 + 2 + i * 12;
+      var tag = u16(e);
+      if (tag === 0x8769) exifPtr = base + u32(e + 8);
+      else if (tag === 0x0132) dateStr = readExifAscii(dv, e, base, little);
+    }
+    if (exifPtr) {
+      var n2 = u16(exifPtr);
+      if (n2 > 0 && n2 < 200) {
+        for (var j = 0; j < n2; j++) {
+          var e2 = exifPtr + 2 + j * 12;
+          if (u16(e2) === 0x9003) { dateStr = readExifAscii(dv, e2, base, little); break; }
+        }
+      }
+    }
+    if (!dateStr) return null;
+    var m = /^(\d{4})[:\-\/](\d{2})[:\-\/](\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(dateStr);
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function readExifDate(buffer) {
+    try {
+      var dv = new DataView(buffer);
+      if (dv.byteLength < 24) return null;
+      if (dv.getUint16(0) !== 0xFFD8) return null;
+      var len = dv.byteLength, off = 2, guard = 0;
+      while (off < len - 4 && guard < 400) {
+        guard++;
+        if (dv.getUint8(off) !== 0xFF) { off++; continue; }
+        var marker = dv.getUint8(off + 1);
+        if (marker === 0xD8 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { off += 2; continue; }
+        if (marker === 0xDA || marker === 0xD9) break;
+        var size = dv.getUint16(off + 2);
+        if (size < 2) break;
+        if (marker === 0xE1 && off + 10 < len && dv.getUint32(off + 4) === 0x45786966) {
+          return parseTiffDate(dv, off + 10);
+        }
+        off += 2 + size;
+      }
+    } catch (e) { /* 解析失败按无 EXIF 处理 */ }
+    return null;
+  }
+
+  /* ---------------- 示例照片（canvas 生成，不引用外部图） ---------------- */
+  function makeDemoPhoto(index) {
+    var W = 480, H = 600;
+    var cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    var ctx = cv.getContext('2d');
+    var palettes = [
+      ['#E8DFCC', '#1D4E89', '#E3BE6E'],
+      ['#DCE4EC', '#2A5F9E', '#B99A5E'],
+      ['#F0E7D8', '#3C4A57', '#E3BE6E'],
+      ['#E3E9E6', '#1D4E89', '#8FA3B8'],
+      ['#EFE4D6', '#264B72', '#D2B481'],
+      ['#E6E2D6', '#33556F', '#E3BE6E'],
+      ['#DDE3E8', '#1D4E89', '#A8B8C6'],
+      ['#F1E9DC', '#3B5C7E', '#C09A5B']
+    ];
+    var p = palettes[index % palettes.length];
+    var grd = ctx.createLinearGradient(0, 0, W, H);
+    grd.addColorStop(0, p[0]);
+    grd.addColorStop(1, '#F7F4EE');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, H);
+
+    var step = 46 + ((index * 13) % 40);
+    ctx.strokeStyle = p[2];
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.55;
+    for (var x = -H; x < W + H; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + H, H);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    var bx = 40 + ((index * 37) % 120);
+    var by = 70 + ((index * 53) % 150);
+    var bw = W * 0.5, bh = H * 0.36;
+    ctx.fillStyle = p[1];
+    ctx.globalAlpha = 0.88;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = '#F7F4EE';
+    ctx.fillRect(bx + 14, by + 14, 26, 26);
+
+    ctx.fillStyle = p[2];
+    ctx.fillRect(bx + bw * 0.28, by + bh + 18, W * 0.42, 5);
+    ctx.fillRect(bx + bw * 0.28, by + bh + 30, W * 0.24, 5);
+
+    ctx.strokeStyle = p[1];
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, H - 120 - (index % 3) * 26);
+    ctx.lineTo(W, H - 150 - (index % 4) * 20);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = p[1];
+    ctx.fillRect(0, H - 70, W, 70);
+    ctx.globalAlpha = 1;
+
+    try { return cv.toDataURL('image/jpeg', 0.72); } catch (e) { return ''; }
+  }
+
+  var DEMO_PLAN = [
+    { month: 2, caption: '第一次把「想做的事」写进日程表' },
+    { month: 2, caption: '' },
+    { month: 4, caption: '赶了一个通宵，天亮时刚好交稿' },
+    { month: 5, caption: '' },
+    { month: 6, caption: '换了一条轨道，重新学走路' },
+    { month: 7, caption: '夜里十一点的办公室，只有屏幕亮着' },
+    { month: 8, caption: '' },
+    { month: 10, caption: '这个月塞进了 9 件事，居然都做完了' },
+    { month: 11, caption: '' },
+    { month: 12, caption: '收车。明年见' }
+  ];
+
+  function buildDemo() {
+    var out = [];
+    for (var i = 0; i < DEMO_PLAN.length; i++) {
+      var url = makeDemoPhoto(i);
+      if (!url) continue;
+      out.push({
+        id: nextId(),
+        dispUrl: url,
+        month: DEMO_PLAN[i].month,
+        caption: DEMO_PLAN[i].caption,
+        demo: true,
+        year: state.year
+      });
+    }
+    var demoMonths = [
+      { name: '开号', status: '顺利', rebook: false, suspend: false, late: false, note: '第一次把「想做的事」写进日程表。' },
+      { name: '立项', status: '正常', rebook: false, suspend: false, late: false, note: '一月份都在铺轨，看不见进度。' },
+      { name: '赶工', status: '顺利', rebook: false, suspend: false, late: false, note: '把想法拆成能做的下一步。' },
+      { name: '交稿', status: '难熬', rebook: false, suspend: false, late: true, note: '赶了一个通宵，天亮时刚好交稿。' },
+      { name: '复盘', status: '正常', rebook: true, suspend: false, late: false, note: '计划变了两次，路线也跟着改。' },
+      { name: '换轨', status: '难熬', rebook: false, suspend: false, late: false, note: '换了一条轨道，重新学走路。' },
+      { name: '上线', status: '顺利', rebook: false, suspend: false, late: false, note: '东西终于被人用起来了。' },
+      { name: '迭代', status: '正常', rebook: false, suspend: false, late: false, note: '' },
+      { name: '加班', status: '难熬', rebook: false, suspend: false, late: false, note: '夜里十一点的办公室，只有屏幕亮着。' },
+      { name: '冲量', status: '顺利', rebook: false, suspend: false, late: false, note: '这个月塞进了 9 件事，居然都做完了。' },
+      { name: '结算', status: '正常', rebook: false, suspend: true, late: false, note: '有一件事没做成，先记在这里。' },
+      { name: '收车', status: '顺利', rebook: false, suspend: false, late: false, note: '收车。明年见。' }
+    ];
+    state.photos = out;
+    state.months = demoMonths;
+    state.demo = true;
+    state.rider = '示例乘客';
+    state.luggage = '耳机 · 工牌 · 一张没用完的地铁卡';
+    state.fares = ['一个周末', '三次失眠', '半数社交'];
+    state.message = '这一年，值得被记下来。';
+    state.template = 'work';
+  }
+
+  /* ---------------- 站点视图模型 ---------------- */
+  function photosOfMonth(m) {
+    return state.photos.filter(function (p) { return p.month === m; });
+  }
+  function stationSpeed(i) {
+    var n = photosOfMonth(i).length;
+    if (n === 0) return 120;
+    if (n <= 2) return 180;
+    if (n <= 5) return 240;
+    return 300;
+  }
+  function tagsOf(i) {
+    var mo = state.months[i];
+    var out = [];
+    if (mo.rebook) out.push({ cls: 'gold', text: '改签' });
+    if (mo.suspend) out.push({ cls: 'gray', text: '暂缓开通' });
+    return out;
+  }
+  function dotClass(i) {
+    var mo = state.months[i];
+    var cls = 'st';
+    var n = photosOfMonth(i).length;
+    if (mo.suspend) cls += ' hollow';
+    else if (mo.rebook) cls += ' diamond';
+    else if (n >= 3 || i % 3 === 0) cls += ' big';
+    else cls += ' small';
+    if (n === 0) cls += ' empty';
+    if (mo.status === '难熬') cls += ' night';
+    if (tagsOf(i).length) cls += ' has-flag';
+    cls += ' season-q' + Math.floor(i / 3);
+    return cls;
+  }
+
+  var expanded = {};
+
+  function carHTML(p) {
+    var cap = String(p.caption || '').trim();
+    return '' +
+      '<figure class="car" data-pid="' + esc(p.id) + '">' +
+        '<span class="car-frame"><img src="' + esc(p.dispUrl) + '" alt="' + esc(cap || '乘客照片') + '" loading="lazy" decoding="async"></span>' +
+        '<button class="car-edit edit-only" type="button" data-act="delphoto" data-pid="' + esc(p.id) + '" aria-label="删除这张照片">×</button>' +
+        '<select class="car-move edit-only" data-act="movephoto" data-pid="' + esc(p.id) + '" aria-label="移到其他月份">' + monthOptions(p.month) + '</select>' +
+        (cap ? '<figcaption>' + esc(cap) + '</figcaption>' : '') +
+      '</figure>';
+  }
+
+  function monthOptions(sel) {
+    var out = '';
+    for (var i = 0; i < 12; i++) {
+      out += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + (i + 1) + ' 月 · ' + esc(monthName(i)) + '</option>';
+    }
+    return out;
+  }
+
+  function carsHTML(i) {
+    var list = photosOfMonth(i);
+    if (!list.length) return '';
+    var limit = expanded[i] ? list.length : Math.min(list.length, PER_MONTH);
+    var shown = list.slice(0, limit);
+    var cols = shown.length === 1 ? ' c1' : (shown.length === 2 ? ' c2' : ' c3');
+    var html = '<div class="cars' + cols + '">' + shown.map(carHTML).join('') + '</div>';
+    if (list.length > limit) {
+      html += '<button class="car-more" type="button" data-act="more" data-m="' + i + '">+ ' + (list.length - limit) + ' 张 · 展开这一站</button>';
+    } else if (expanded[i] && list.length > PER_MONTH) {
+      html += '<button class="car-more" type="button" data-act="less" data-m="' + i + '">收起</button>';
+    }
+    return html;
+  }
+
+  function stationHTML(i) {
+    var mo = state.months[i];
+    var list = photosOfMonth(i);
+    var tags = tagsOf(i).map(function (t) {
+      return '<span class="tag ' + t.cls + '">' + esc(t.text) + '</span>';
+    }).join('');
+    var name = monthName(i);
+    var note = String(mo.note || '').trim();
+    var isBig = list.length >= 3 || i % 3 === 0;
+    var head = '' +
+      '<div class="st-sign">' +
+        '<span class="st-idx num">' + pad2(i + 1) + '</span>' +
+        '<span class="st-name">' + esc(name) + '</span>' +
+        '<span class="st-month num">' + (i + 1) + ' 月</span>' +
+        tags +
+      '</div>';
+    var late = mo.late ? '<p class="st-late">晚点 ' + lateMinOf(i) + ' 分钟，但还是到了</p>' : '';
+
+    if (!list.length && !note) {
+      return '' +
+        '<section class="' + dotClass(i) + '" id="st-' + i + '" data-i="' + i + '" data-speed="' + stationSpeed(i) + '">' +
+          '<span class="dot"></span><span class="signal"></span>' +
+          '<div class="empty-row" data-act="editstation" data-i="' + i + '">' +
+            '<span class="st-idx num">' + pad2(i + 1) + '</span>' +
+            '<span class="st-name">' + esc(name) + '</span>' +
+            tags +
+            '<span class="empty-hint">这一站没人上车</span>' +
+          '</div>' +
+          late +
+        '</section>';
+    }
+
+    return '' +
+      '<section class="' + dotClass(i) + '" id="st-' + i + '" data-i="' + i + '" data-speed="' + stationSpeed(i) + '">' +
+        '<span class="dot"></span><span class="signal"></span>' +
+        head +
+        late +
+        (note ? '<p class="st-note">' + esc(note) + '</p>' : '') +
+        (list.length ? carsHTML(i) : '<p class="car-meta">这一站没拍照，只留了一句话</p>') +
+        (list.length ? '<p class="car-meta num">' + pad2(i + 1) + ' 车 · ' + list.length + ' 位乘客</p>' : '') +
+      '</section>';
+  }
+
+  function quarterSepHTML(q, i) {
+    var names = ['Q1 · 发车', 'Q2 · 加速', 'Q3 · 夜行', 'Q4 · 到站'];
+    var km = ['KM 0', 'KM 90', 'KM 180', 'KM 270'];
+    return '' +
+      '<div class="q-sep q' + q + '">' +
+        '<span class="q-signal"></span>' +
+        '<span class="q-label">' + names[q] + '</span>' +
+        '<span class="q-line"></span>' +
+        '<span class="q-km num">' + km[q] + '</span>' +
+      '</div>';
+  }
+
+  function statsHTML() {
+    var total = state.photos.length;
+    var rebook = 0, suspend = 0, lateCnt = 0, stopped = 0;
+    for (var i = 0; i < 12; i++) {
+      if (state.months[i].rebook) rebook++;
+      if (state.months[i].suspend) suspend++;
+      if (state.months[i].late) lateCnt++;
+      if (photosOfMonth(i).length) stopped++;
+    }
+    var gap = longestGap();
+    var items = [];
+    items.push('累计乘车 <b class="num">' + total + '</b> 次');
+    items.push('停靠 <b class="num">' + stopped + '</b> 站');
+    items.push('改签 <b class="num">' + rebook + '</b> 次');
+    if (lateCnt) items.push('晚点 <b class="num">' + lateCnt + '</b> 站');
+    if (suspend) items.push('暂缓开通 <b class="num">' + suspend + '</b> 站');
+    items.push(gap ? ('最长空窗 <b>' + gap + '</b>') : '最长空窗 <b>无</b>');
+    return items.map(function (t) { return '<span>' + t + '</span>'; }).join('');
+  }
+
+  function longestGap() {
+    var idx = [];
+    for (var i = 0; i < 12; i++) if (photosOfMonth(i).length) idx.push(i);
+    if (idx.length < 2) return '';
+    var bestA = -1, bestB = -1, best = 0;
+    for (var k = 1; k < idx.length; k++) {
+      var d = idx[k] - idx[k - 1];
+      if (d > best) { best = d; bestA = idx[k - 1]; bestB = idx[k]; }
+    }
+    if (best <= 1) return '';
+    var mid = best - 1;
+    if (mid === 1) return (bestA + 1) + ' 月到 ' + (bestB + 1) + ' 月，中间空了一站';
+    return (bestA + 1) + ' 月到 ' + (bestB + 1) + ' 月，中间空了 ' + mid + ' 站';
+  }
+
+  function recordsHTML() {
+    var recs = [];
+    var counts = [];
+    for (var i = 0; i < 12; i++) counts.push({ m: i, n: photosOfMonth(i).length });
+    var maxN = 0, maxM = -1;
+    counts.forEach(function (c) { if (c.n > maxN) { maxN = c.n; maxM = c.m; } });
+    if (maxN > 0) {
+      recs.push({ k: '最忙的一站', v: monthName(maxM) + '（' + (maxM + 1) + ' 月），<b>' + maxN + '</b> 位乘客' });
+    }
+    var nightRun = bestNightRun();
+    if (nightRun) {
+      recs.push({ k: '最长夜路', v: nightRun.label + '，连着开了 <b>' + nightRun.count + '</b> 段夜路' });
+    }
+    var gap = longestGap();
+    if (gap) recs.push({ k: '最长空窗', v: gap.replace(/月，中间/, ' 月，中间') });
+    var rebook = 0;
+    for (var j = 0; j < 12; j++) if (state.months[j].rebook) rebook++;
+    if (rebook) recs.push({ k: '改签', v: '今年计划变了 <b>' + rebook + '</b> 次，路线也跟着改' });
+    var stopped = 0;
+    for (var q = 0; q < 12; q++) if (photosOfMonth(q).length) stopped++;
+    if (stopped > 0 && stopped <= 4) {
+      recs.push({ k: '今年', v: '只停了 <b>' + stopped + '</b> 站，但每站都记得' });
+    }
+    if (!recs.length) {
+      recs.push({ k: '今年', v: '还是一张白纸，随时可以发车' });
+    }
+    return recs.slice(0, 4).map(function (r) {
+      return '<div class="rec-item"><span class="rec-k">' + esc(r.k) + '</span><span class="rec-v">' + r.v + '</span></div>';
+    }).join('');
+  }
+
+  function bestNightRun() {
+    var best = null, curStart = -1, curLen = 0;
+    for (var i = 0; i < 12; i++) {
+      if (isNight(i)) {
+        if (curStart < 0) curStart = i;
+        curLen++;
+      } else {
+        if (curLen >= 1 && (!best || curLen > best.count)) best = { a: curStart, b: curStart + curLen - 1, count: curLen };
+        curStart = -1; curLen = 0;
+      }
+    }
+    if (curLen >= 1 && (!best || curLen > best.count)) best = { a: curStart, b: curStart + curLen - 1, count: curLen };
+    if (!best) return null;
+    var label = (best.count === 1)
+      ? (best.a + 1) + ' 月那一段'
+      : (best.a + 1) + ' 月 — ' + (best.b + 1) + ' 月';
+    return { label: label, count: best.count, a: best.a, b: best.b };
+  }
+
+  function finalHTML() {
+    var year = state.year;
+    var nextYear = year + 1;
+    var msg = String(state.message || '').trim() || '这一年，值得被记下来。';
+    var lug = String(state.luggage || '').trim();
+    return '' +
+      '<section class="final" id="final" data-speed="0">' +
+        '<span class="dot"></span>' +
+        '<div class="final-year num">' + nextYear + '</div>' +
+        '<p class="final-sub">下一站，明年见</p>' +
+        '<p class="final-line">G' + year + ' 次列车已到站。谢谢你今年也往前走了。</p>' +
+        '<div class="final-next"><span class="fn-line"></span><span class="fn-text">下一班：G' + nextYear + ' · 待发车</span></div>' +
+        '<p class="final-msg">' + esc(msg) + '</p>' +
+        (lug ? '<p class="final-lug">行李：' + esc(lug) + '</p>' : '') +
+        '<div class="record" id="recHost"><h3 class="sec-title">年度之最</h3>' + recordsHTML() + '</div>' +
+        '<div class="stats" id="statsHost">' + statsHTML() + '</div>' +
+        '<div class="ticket-preview">' +
+          '<div class="ticket-preview-head"><span>你的车票 · 实时预览</span><span class="tp-hint">点图生成原图</span></div>' +
+          '<button class="ticket-preview-btn" type="button" data-act="ticket"><img id="ticketThumb" alt="你的年度车票预览"></button>' +
+        '</div>' +
+        '<div class="actions">' +
+          '<button class="act solid" type="button" data-act="ticket">生成我的年度车票</button>' +
+          '<button class="act line" type="button" data-act="poster">看看年度海报</button>' +
+          '<button class="act quiet" type="button" data-act="copytext">复制分享文案</button>' +
+          '<button class="act quiet" type="button" data-act="editstation" data-i="0">改一站 / 换张照片</button>' +
+          '<button class="act quiet" type="button" data-act="totop">回到顶部</button>' +
+        '</div>' +
+        '<p class="about"><b>关于</b>　这是一个把 12 个月画成高铁线路图的小工具。照片只在你的浏览器里处理，不会上传。模板来自 @Jo的灵感口袋。</p>' +
+      '</section>';
+  }
+
+  var ticketThumbTimer = 0;
+  function refreshTicketThumb() {
+    var img = $('#ticketThumb');
+    if (!img) return;
+    clearTimeout(ticketThumbTimer);
+    ticketThumbTimer = setTimeout(function () {
+      try {
+        var big = makeTicket();
+        var tw = 300, th = 480;
+        var cv = makeCanvas(tw, th);
+        var ctx = cv.getContext('2d');
+        ctx.drawImage(big, 0, 0, tw, th);
+        img.src = cv.toDataURL('image/jpeg', 0.82);
+      } catch (e) { /* ignore */ }
+    }, 280);
+  }
+
+  function renderRoute() {
+    var host = $('#stationsHost');
+    if (!host) return;
+    var html = '';
+    for (var i = 0; i < 12; i++) {
+      if (i % 3 === 0) html += quarterSepHTML(i / 3, i);
+      if (isNight(i) && i > 0 && !isNight(i - 1)) {
+        html += '<div class="night-cap">夜间行驶 · 22:4' + (i % 10) + '</div>';
+      } else if (isNight(i) && i === 0) {
+        html += '<div class="night-cap">夜间行驶 · 22:40</div>';
+      }
+      html += stationHTML(i);
+    }
+    html += finalHTML();
+    host.innerHTML = html;
+    expanded = {};
+    refreshCache();
+    renderBoard(true);
+    updateTrain();
+    refreshTicketThumb();
+    saveText();
+  }
+
+  function renderStatsAndRecords() {
+    var s = $('#statsHost');
+    if (s) s.innerHTML = statsHTML();
+    var r = $('#recHost');
+    if (r) r.innerHTML = '<h3 class="sec-title">年度之最</h3>' + recordsHTML();
+  }
+
+  /* ---------------- 报站条 / 列车标记 ---------------- */
+  var stationsCache = [];
+  function refreshCache() {
+    stationsCache = [];
+    var host = $('#stationsHost');
+    if (!host) return;
+    Array.prototype.forEach.call(host.querySelectorAll('.st'), function (el) { stationsCache.push(el); });
+    var f = $('#final');
+    if (f) stationsCache.push(f);
+  }
+
+  function currentStationIndex() {
+    if (!stationsCache.length) return -1;
+    var anchor = 112;
+    var idx = -1;
+    for (var i = 0; i < stationsCache.length; i++) {
+      var r = stationsCache[i].getBoundingClientRect();
+      if (r.top <= anchor) idx = i;
+    }
+    return idx;
+  }
+
+  function setBoardText(txt, sub, speed, prog) {
+    var t = $('#boardText');
+    var s = $('#boardSub');
+    var sp = $('#boardSpeed');
+    var pr = $('#boardProg');
+    if (t && t.textContent !== txt) t.textContent = txt;
+    if (s && s.textContent !== sub) s.textContent = sub;
+    if (sp) {
+      var v = String(speed);
+      if (sp.textContent !== v) sp.textContent = v;
+    }
+    if (pr) pr.style.width = prog + '%';
+  }
+
+  function renderBoard(force) {
+    if (!stationsCache.length) refreshCache();
+    var idx = currentStationIndex();
+    var total = 12;
+    if (idx < 0) {
+      var first = monthName(0);
+      setBoardText('前方到站：' + first, '00 / 12', 160, 0);
+      return;
+    }
+    if (idx >= 12) {
+      setBoardText('已到达 · 终点站', '12 / 12', 0, 100);
+      return;
+    }
+    var el = stationsCache[idx];
+    var name = el.getAttribute('data-name') || monthName(idx);
+    var sp = parseInt(el.getAttribute('data-speed'), 10) || 0;
+    setBoardText('当前：' + name, pad2(idx + 1) + ' / 12', sp, Math.round(((idx + 1) / total) * 100));
+  }
+
+  function updateTrain() {
+    var route = $('#route');
+    var veh = $('#trainVeh');
+    var prog = $('#railProg');
+    if (!route || !veh || !stationsCache.length) return;
+    /* 站点圆点在 .route 内容坐标里的中心位置 */
+    var anchors = [], targets = [];
+    for (var i = 0; i < stationsCache.length; i++) {
+      var el = stationsCache[i];
+      var c;
+      if (el.id === 'final') {
+        c = el.offsetTop + 40;
+      } else {
+        var dotTop = el.classList.contains('empty') ? 18 : 32;
+        c = el.offsetTop + dotTop + 6;
+      }
+      anchors.push(c);
+      targets.push(c - Math.round(veh.offsetHeight * 0.845));
+    }
+    /* 阅读线（视口 42% 高度）落在路线图中的位置 */
+    var y = window.innerHeight * 0.42 - route.getBoundingClientRect().top;
+    var pos;
+    if (y <= anchors[0]) {
+      pos = targets[0];
+    } else if (y >= anchors[anchors.length - 1]) {
+      pos = targets[targets.length - 1];
+    } else {
+      var k = 0;
+      while (k < anchors.length - 2 && y > anchors[k + 1]) k++;
+      var span = anchors[k + 1] - anchors[k];
+      pos = span > 0 ? targets[k] + (targets[k + 1] - targets[k]) * ((y - anchors[k]) / span) : targets[k];
+    }
+    veh.style.transform = 'translate3d(0,' + pos.toFixed(1) + 'px,0)';
+    if (prog) prog.style.height = Math.max(0, pos) + 'px';
+    var idx = currentStationIndex();
+    veh.classList.toggle('night', idx >= 0 && idx < 12 && isNight(idx));
+  }
+
+  var boardEl = $('#board');
+  var rafPending = false;
+  function onScroll() {
+    if (!boardEl) return;
+    if (window.scrollY > 60) boardEl.classList.add('show');
+    else boardEl.classList.remove('show');
+    var fab = $('#fab');
+    if (fab) {
+      if (window.scrollY > window.innerHeight * 0.9) fab.classList.add('show');
+      else fab.classList.remove('show');
+    }
+    if (state.touring && Math.abs(window.scrollY - tourTargetY) > 90) cancelTour();
+    if (rafPending) return;
+    rafPending = true;
+    var done = false;
+    var run = function () {
+      if (done) return;
+      done = true;
+      rafPending = false;
+      renderBoard();
+      updateTrain();
+    };
+    requestAnimationFrame(run);
+    setTimeout(run, 130);
+  }
+
+  /* ---------------- 照片装载 ---------------- */
+  var fileInput = $('#fileInput');
+  var pendingMode = 'append';
+  var lastPickStat = { noExif: 0, yearMiss: 0, failed: 0 };
+
+  function pickPhotos(mode) {
+    if (!fileInput) return;
+    pendingMode = mode || 'append';
+    try { fileInput.value = ''; } catch (e) { }
+    fileInput.click();
+  }
+
+  function findPhoto(id) {
+    for (var i = 0; i < state.photos.length; i++) if (state.photos[i].id === id) return state.photos[i];
+    return null;
+  }
+
+  function snapshotMonths() {
+    return state.photos.map(function (p) { return { id: p.id, month: p.month }; });
+  }
+  function applySnapshot(snap) {
+    snap.forEach(function (s) {
+      var p = findPhoto(s.id);
+      if (p) p.month = s.month;
+    });
+  }
+
+  var heicLibLoad = null;
+  var HEIC_CDNS = [
+    './heic-to.js',
+    'https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js',
+    'https://unpkg.com/heic-to@1.6.7/dist/iife/heic-to.js'
+  ];
+  function isHeicFile(file) {
+    var t = String((file && file.type) || '').toLowerCase();
+    if (t === 'image/heic' || t === 'image/heif' || t === 'image/heic-sequence' || t === 'image/heif-sequence') return true;
+    return /\.(heic|heif)$/i.test((file && file.name) || '');
+  }
+  function loadHeicLib() {
+    if (window.HeicTo) return Promise.resolve(window.HeicTo);
+    if (heicLibLoad) return heicLibLoad;
+    heicLibLoad = new Promise(function (resolve, reject) {
+      var i = 0;
+      (function tryNext() {
+        if (i >= HEIC_CDNS.length) { reject(new Error('heic-to unavailable')); return; }
+        var sc = document.createElement('script');
+        sc.src = HEIC_CDNS[i++];
+        sc.async = true;
+        var settled = false;
+        var timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          try { if (sc.parentNode) sc.parentNode.removeChild(sc); } catch (e) { }
+          tryNext();
+        }, 12000);
+        sc.onload = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (window.HeicTo) resolve(window.HeicTo);
+          else tryNext();
+        };
+        sc.onerror = function () {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          tryNext();
+        };
+        document.head.appendChild(sc);
+      })();
+    });
+    return heicLibLoad;
+  }
+  function heicToJpegBlob(file) {
+    return loadHeicLib().then(function (HeicTo) {
+      return HeicTo({ blob: file, type: 'image/jpeg', quality: 0.9 }).then(function (res) {
+        return res || null;
+      });
+    });
+  }
+  var heicTipShown = false;
+
+  function loadOne(file) {
+    var fullUrl = URL.createObjectURL(file);
+    var readExif = Promise.resolve(null);
+    try {
+      if (file.slice && file.arrayBuffer) {
+        readExif = file.slice(0, 256 * 1024).arrayBuffer().then(function (buf) {
+          return readExifDate(buf);
+        }).catch(function () { return null; });
+      }
+    } catch (e) { readExif = Promise.resolve(null); }
+
+    function decode() {
+      if (isHeicFile(file)) {
+        return downsampleBlob(fullUrl, DISP_MAX, 0.84).then(function (blob) {
+          if (blob) return blob; // 浏览器原生支持 HEIC（Safari / iOS）
+          if (!heicTipShown) {
+            heicTipShown = true;
+            toast('检测到 HEIC，正在本地转换（不上传）。首次需下载转换组件，约 10 秒…', null, 10000);
+          }
+          var lc = $('#loadCount');
+          if (lc) lc.textContent = '正在转换 HEIC…';
+          return heicToJpegBlob(file).then(function (jpegBlob) {
+            if (lc) updateLoadCount();
+            if (!jpegBlob) return null;
+            var u = URL.createObjectURL(jpegBlob);
+            return downsampleBlob(u, DISP_MAX, 0.84).then(function (b2) {
+              try { URL.revokeObjectURL(u); } catch (e) { }
+              return b2;
+            });
+          }).catch(function () {
+            if (lc) updateLoadCount();
+            toast('HEIC 转换失败：当前浏览器不支持 HEIC，且转换组件加载失败（可能网络不通）。建议用 Safari 打开，或先把 HEIC 转成 JPG。', null, 8000);
+            return null;
+          });
+        });
+      }
+      return downsampleBlob(fullUrl, DISP_MAX, 0.84);
+    }
+
+    return readExif.then(function (exifDate) {
+      return decode().then(function (blob) {
+        try { URL.revokeObjectURL(fullUrl); } catch (e) { }
+        if (!blob) return null;
+        var id = nextId();
+        var dispUrl = URL.createObjectURL(blob);
+        var d = exifDate;
+        var src = 'exif';
+        if (!d) {
+          var lm = file.lastModified ? new Date(file.lastModified) : null;
+          if (lm && !isNaN(lm.getTime())) { d = lm; src = 'mtime'; }
+        }
+        var m = d ? d.getMonth() : new Date().getMonth();
+        var miss = false;
+        if (d && d.getFullYear() !== state.year) {
+          miss = true;
+          m = 11;
+          src = 'undecided';
+        }
+        if (src === 'mtime' || src === 'none') lastPickStat.noExif++;
+        if (miss) lastPickStat.yearMiss++;
+        idbPut(id, blob).catch(function () { });
+        return {
+          id: id,
+          dispUrl: dispUrl,
+          month: m,
+          caption: '',
+          demo: false,
+          year: d ? d.getFullYear() : state.year,
+          dateSrc: src
+        };
+      });
+    });
+  }
+
+  function handleFiles(files, mode) {
+    if (!files || !files.length) return;
+    var arr = Array.prototype.slice.call(files).filter(function (f) {
+      return f && /^image\//.test(f.type || '') || /\.(jpe?g|png|webp|heic|heif|bmp|gif)$/i.test(f.name || '');
+    });
+    if (!arr.length) { toast('这些文件不是图片'); return; }
+    var room = MAX_PHOTOS - (mode === 'replace' ? 0 : state.photos.length);
+    if (room <= 0) { toast('最多 ' + MAX_PHOTOS + ' 张，先删几张再装'); return; }
+    if (arr.length > room) {
+      toast('最多 ' + MAX_PHOTOS + ' 张，已取前 ' + room + ' 张');
+      arr = arr.slice(0, room);
+    }
+
+    lastPickStat = { noExif: 0, yearMiss: 0, failed: 0 };
+    var batch = arr.slice();
+    var loaded = [];
+    var total = batch.length;
+
+    function step(startIndex) {
+      if (startIndex >= total) return Promise.resolve();
+      var slice = batch.slice(startIndex, startIndex + 3);
+      return Promise.all(slice.map(function (f) {
+        return loadOne(f).catch(function () { return null; });
+      })).then(function (res) {
+        res.forEach(function (r) {
+          if (r) loaded.push(r);
+          else lastPickStat.failed++;
+        });
+        toast('正在装载 ' + Math.min(startIndex + 3, total) + ' / ' + total);
+        return sleep(16).then(function () { return step(startIndex + 3); });
+      });
+    }
+
+    return step(0).then(function () {
+      if (mode === 'replace') {
+        state.photos.forEach(function (p) {
+          if (!p.demo) {
+            try { URL.revokeObjectURL(p.dispUrl); } catch (e) { }
+            idbDelete(p.id);
+          }
+        });
+        state.photos = loaded;
+        state.months = state.months.map(function (mo) { return { name: mo.name, status: mo.status, rebook: mo.rebook, suspend: mo.suspend, late: mo.late, note: mo.note }; });
+      } else {
+        state.photos = state.photos.filter(function (p) { return !p.demo; }).concat(loaded);
+      }
+      state.demo = false;
+      renderRoute();
+      updateLoadCount();
+      openSheet('paneMonth');
+      renderConfirm();
+      var msg = '已装载 ' + loaded.length + ' 位乘客';
+      if (lastPickStat.failed) msg += '；' + lastPickStat.failed + ' 张没装进来（可能是 HEIC 转换失败）';
+      if (lastPickStat.noExif) msg += '，其中 ' + lastPickStat.noExif + ' 张没有拍摄时间，先按当前月份放';
+      if (lastPickStat.yearMiss) msg += '；' + lastPickStat.yearMiss + ' 张不是 ' + state.year + ' 年的，已放进 12 月等你确认';
+      toast(msg);
+    });
+  }
+
+  function updateLoadCount() {
+    var el = $('#loadCount');
+    if (el) el.textContent = '已装载 ' + state.photos.length + ' 位乘客 · 12 站';
+    var st = $('#pickState');
+    if (st) {
+      if (!state.photos.length) st.textContent = '还没有装载乘客。';
+      else st.textContent = '已装载 ' + state.photos.length + ' 位乘客，分布在 ' + stoppedCount() + ' 个站。';
+    }
+    var go = $('#goBtn');
+    if (go) go.textContent = state.photos.length ? '发车 · 去看看我的线路' : '选照片，开始装车';
+  }
+  function stoppedCount() {
+    var n = 0;
+    for (var i = 0; i < 12; i++) if (photosOfMonth(i).length) n++;
+    return n;
+  }
+
+  /* ---------------- 分月确认 ---------------- */
+  var picked = {};
+
+  function renderConfirm() {
+    var host = $('#confirmHost');
+    if (!host) return;
+    if (!state.photos.length) {
+      host.innerHTML = '<p class="hint">还没有照片。回到第一步选几张，或者直接只用文字发车。</p>';
+      $('#monthHint').textContent = '还没有照片需要分月。';
+      updateSelCount();
+      return;
+    }
+    var groups = [];
+    for (var i = 0; i < 12; i++) groups.push({ m: i, list: photosOfMonth(i) });
+    var used = groups.filter(function (g) { return g.list.length; });
+    var top = used.slice().sort(function (a, b) { return b.list.length - a.list.length; })[0];
+    var hint = $('#monthHint');
+    if (hint) {
+      hint.textContent = '这些照片大多在 ' + (top.m + 1) + ' 月（' + top.list.length + ' 张），对吗？点缩略图可以多选，再批量移到别的月份。';
+    }
+    var html = '';
+    used.forEach(function (g) {
+      html += '<div class="mgroup">' +
+        '<div class="mgroup-head">' +
+          '<b class="num">' + pad2(g.m + 1) + '</b>' +
+          '<span>' + (g.m + 1) + ' 月 · ' + esc(monthName(g.m)) + '</span>' +
+          '<span class="num">共 ' + g.list.length + ' 张</span>' +
+          '<button class="mini pickall" type="button" data-act="pickall" data-m="' + g.m + '">全选本月</button>' +
+        '</div>' +
+        '<div class="mthumbs">' + g.list.map(function (p, k) {
+          return '<figure class="thumb' + (picked[p.id] ? ' picked' : '') + '" data-pid="' + esc(p.id) + '">' +
+            '<button type="button" data-act="pickone" data-pid="' + esc(p.id) + '">' +
+              '<img src="' + esc(p.dispUrl) + '" alt="" loading="lazy">' +
+              '<span class="sel"></span>' +
+              '<span class="mk-no num">' + (k + 1) + '</span>' +
+            '</button>' +
+          '</figure>';
+        }).join('') + '</div>' +
+      '</div>';
+    });
+    host.innerHTML = html;
+    updateSelCount();
+  }
+
+  function updateSelCount() {
+    var n = 0;
+    Object.keys(picked).forEach(function (k) { if (picked[k]) n++; });
+    var el = $('#selCount');
+    if (el) el.textContent = '已选 ' + n + ' 张';
+    var btn = $('#bulkMove');
+    if (btn) btn.disabled = n === 0;
+  }
+
+  function clearPicked() { picked = {}; }
+
+  function bulkMoveTo(targetMonth) {
+    var ids = Object.keys(picked).filter(function (k) { return picked[k]; });
+    if (!ids.length) { toast('先点几张照片'); return; }
+    var snap = snapshotMonths();
+    ids.forEach(function (id) {
+      var p = findPhoto(id);
+      if (p) p.month = targetMonth;
+    });
+    clearPicked();
+    renderRoute();
+    renderConfirm();
+    updateLoadCount();
+    toast('已移到 ' + (targetMonth + 1) + ' 月', function () {
+      applySnapshot(snap);
+      renderRoute();
+      renderConfirm();
+      updateLoadCount();
+      toast('已撤回');
+    });
+  }
+
+  /* ---------------- 第三步：站名 / 状态 / 站记 ---------------- */
+  function renderMonthRows() {
+    var host = $('#monthRows');
+    if (!host) return;
+    var html = '';
+    for (var i = 0; i < 12; i++) {
+      var mo = state.months[i];
+      var n = photosOfMonth(i).length;
+      html += '<div class="mrow" data-i="' + i + '">' +
+        '<div class="mrow-head">' +
+          '<span class="st-idx num">' + pad2(i + 1) + '</span>' +
+          '<input class="txt mname" type="text" maxlength="6" data-i="' + i + '" value="' + esc(mo.name) + '" placeholder="' + (i + 1) + ' 月 · 站名（可留空）">' +
+          '<span class="mrow-cnt num">' + (n ? n + ' 张' : '空') + '</span>' +
+        '</div>' +
+        '<div class="chips" data-i="' + i + '">' +
+          STATUS_LIST.map(function (s) {
+            return '<button class="chip' + (mo.status === s ? ' on' : '') + '" type="button" data-act="status" data-i="' + i + '" data-v="' + s + '">' + s + '</button>';
+          }).join('') +
+          '<button class="chip flag' + (mo.rebook ? ' on' : '') + '" type="button" data-act="flag" data-i="' + i + '" data-v="rebook">改签</button>' +
+          '<button class="chip flag' + (mo.suspend ? ' on' : '') + '" type="button" data-act="flag" data-i="' + i + '" data-v="suspend">暂缓开通</button>' +
+          '<button class="chip flag' + (mo.late ? ' on' : '') + '" type="button" data-act="flag" data-i="' + i + '" data-v="late">晚点</button>' +
+        '</div>' +
+        '<input class="note-input" type="text" maxlength="40" data-i="' + i + '" value="' + esc(mo.note) + '" placeholder="这一站的一句话，比如：第一次把「想做的事」写进日程表">' +
+      '</div>';
+    }
+    host.innerHTML = html;
+  }
+
+  function renderCaptionBox() {
+    var host = $('#captionBox');
+    if (!host) return;
+    if (!state.photos.length) {
+      host.innerHTML = '<span class="field-label">照片留言（可选）</span><p class="hint">装载照片后可以为每张照片写一句小字。</p>';
+      return;
+    }
+    var html = '<span class="field-label">照片留言（可选，按月份分组）</span>';
+    for (var i = 0; i < 12; i++) {
+      var list = photosOfMonth(i);
+      if (!list.length) continue;
+      html += '<p class="hint" style="margin:10px 0 6px">' + pad2(i + 1) + ' · ' + esc(monthName(i)) + '</p>';
+      list.forEach(function (p) {
+        html += '<div class="cat-row" data-pid="' + esc(p.id) + '">' +
+          '<img src="' + esc(p.dispUrl) + '" alt="">' +
+          '<input class="txt" type="text" maxlength="24" data-pid="' + esc(p.id) + '" value="' + esc(p.caption) + '" placeholder="这张照片的一句话">' +
+        '</div>';
+      });
+    }
+    host.innerHTML = html;
+  }
+
+  function syncStationText(i) {
+    var el = document.getElementById('st-' + i);
+    if (!el) return;
+    var mo = state.months[i];
+    var nameEl = el.querySelector('.st-name');
+    if (nameEl) nameEl.textContent = monthName(i);
+    var noteEl = el.querySelector('.st-note');
+    var note = String(mo.note || '').trim();
+    if (note) {
+      if (noteEl) noteEl.textContent = note;
+    } else if (noteEl) {
+      noteEl.parentNode.removeChild(noteEl);
+    }
+    renderStatsAndRecords();
+    renderBoard(true);
+  }
+
+  /* ---------------- 抽屉 ---------------- */
+  var sheetEl = $('#sheet');
+  var maskEl = $('#mask');
+  var sheetOpen = false;
+  var activePane = 'panePick';
+
+  function lockScroll(on) {
+    document.body.classList.toggle('locked', !!on);
+  }
+
+  function openSheet(pane) {
+    if (!sheetEl) return;
+    sheetOpen = true;
+    sheetEl.classList.add('show');
+    sheetEl.setAttribute('aria-hidden', 'false');
+    if (maskEl) maskEl.classList.add('show');
+    lockScroll(true);
+    if (pane) switchPane(pane);
+  }
+  function closeSheet() {
+    if (!sheetEl) return;
+    sheetOpen = false;
+    sheetEl.classList.remove('show');
+    sheetEl.setAttribute('aria-hidden', 'true');
+    if (maskEl) maskEl.classList.remove('show');
+    lockScroll(false);
+  }
+  function switchPane(pane) {
+    activePane = pane;
+    ['panePick', 'paneMonth', 'paneStamp'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('on', id === pane);
+    });
+    ['tabPick', 'tabMonth', 'tabStamp'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.toggle('on', el.getAttribute('data-pane') === pane);
+    });
+    if (pane === 'paneMonth') renderConfirm();
+    if (pane === 'paneStamp') { renderMonthRows(); renderCaptionBox(); }
+    if (pane === 'panePick') renderTplList();
+    var s = sheetEl;
+    if (s && s.scrollTop) s.scrollTop = 0;
+  }
+
+  function renderTplList() {
+    var host = $('#tplList');
+    if (!host) return;
+    host.innerHTML = TEMPLATES.map(function (t) {
+      return '<button class="tpl' + (state.template === t.key ? ' on' : '') + '" type="button" data-act="tpl" data-k="' + t.key + '">' +
+        '<b>' + esc(t.name) + '</b><span>' + esc(t.desc) + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function applyTemplate(key) {
+    var t = null;
+    TEMPLATES.forEach(function (x) { if (x.key === key) t = x; });
+    if (!t) return;
+    for (var i = 0; i < 12; i++) {
+      state.months[i].name = t.words[i] || '';
+    }
+    state.template = key;
+    if (!state.demo) state.demo = false;
+    renderRoute();
+    renderMonthRows();
+    renderTplList();
+    toast('已套用「' + t.name + '」12 站，改成你自己的就行');
+  }
+
+  /* ---------------- 编辑态 ---------------- */
+  function setEditing(on) {
+    state.editing = !!on;
+    document.body.classList.toggle('editing', state.editing);
+    var bar = $('#editBar');
+    if (bar) bar.classList.toggle('show', state.editing);
+    toast(state.editing ? '编辑中：照片右上角可以删除，下面可以换月份' : '已退出编辑');
+  }
+  function toggleEditing() { setEditing(!state.editing); }
+
+  /* ---------------- 目录 ---------------- */
+  function openDir() {
+    if (document.getElementById('dirPanel')) { closeDir(); return; }
+    var panel = document.createElement('div');
+    panel.id = 'dirPanel';
+    panel.className = 'dir-panel show';
+    var html = '<div class="dir-head"><b>站点目录</b><button type="button" data-act="closedir">关闭</button></div><div class="dir-list">';
+    for (var i = 0; i < 12; i++) {
+      var n = photosOfMonth(i).length;
+      html += '<button type="button" data-act="jump" data-i="' + i + '">' +
+        '<span class="num">' + pad2(i + 1) + '</span>' +
+        '<span class="dn">' + esc(monthName(i)) + '</span>' +
+        '<span class="dd num">' + (n ? n + ' 位' : '空站') + '</span>' +
+      '</button>';
+    }
+    html += '<button type="button" class="jumpend" data-act="jumpend"><span class="num">—</span><span class="dn">终点 · ' + (state.year + 1) + '</span><span class="dd">到站</span></button>';
+    html += '</div>';
+    panel.innerHTML = html;
+    document.body.appendChild(panel);
+  }
+  function closeDir() {
+    var p = document.getElementById('dirPanel');
+    if (p) p.parentNode.removeChild(p);
+  }
+
+  function jumpTo(i) {
+    closeDir();
+    cancelTour();
+    var el = document.getElementById('st-' + i);
+    if (!el) return;
+    var y = el.getBoundingClientRect().top + window.scrollY - 84;
+    window.scrollTo({ top: y, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+  function jumpEnd() {
+    closeDir();
+    cancelTour();
+    var el = $('#final');
+    if (!el) return;
+    var y = el.getBoundingClientRect().top + window.scrollY - 84;
+    window.scrollTo({ top: y, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
+  /* ---------------- 时速表 / 发车 / 巡游 ---------------- */
+  var dialTicksBuilt = false;
+  function buildDial() {
+    if (dialTicksBuilt) return;
+    var g = $('#dialTicks');
+    if (!g) return;
+    dialTicksBuilt = true;
+    var s = '';
+    for (var a = -120; a <= 120; a += 8) {
+      var rad = (a - 90) * Math.PI / 180;
+      var r1 = 52, r2 = a % 40 === 0 ? 44 : 47;
+      var x1 = 70 + Math.cos(rad) * r1, y1 = 70 + Math.sin(rad) * r1;
+      var x2 = 70 + Math.cos(rad) * r2, y2 = 70 + Math.sin(rad) * r2;
+      s += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="rgba(29,78,137,.5)" stroke-width="' + (a % 40 === 0 ? 1.6 : 0.8) + '"></line>';
+    }
+    g.innerHTML = s;
+  }
+
+  function setNeedle(kmh) {
+    var n = $('#needle');
+    if (!n) return;
+    var deg = -120 + clamp(kmh, 0, 350) / 350 * 240;
+    n.setAttribute('transform', 'rotate(' + deg.toFixed(1) + ' 70 70)');
+  }
+
+  function sweepNeedle() {
+    if (reduceMotion) { setNeedle(0); return; }
+    var start = performance.now();
+    var dur = 780;
+    function frame(t) {
+      var p = clamp((t - start) / dur, 0, 1);
+      var v;
+      if (p < 0.45) v = (p / 0.45) * 250;
+      else v = 250 * (1 - (p - 0.45) / 0.55);
+      setNeedle(v);
+      if (p < 1) requestAnimationFrame(frame);
+      else setNeedle(0);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  var tourTargetY = 0;
+  function startTour() {
+    if (reduceMotion) return;
+    state.touring = true;
+    var token = ++state.tourToken;
+    var i = 0;
+    function next() {
+      if (!state.touring || token !== state.tourToken) return;
+      if (i >= 12) { state.touring = false; return; }
+      var el = document.getElementById('st-' + i);
+      if (!el) { state.touring = false; return; }
+      tourTargetY = el.getBoundingClientRect().top + window.scrollY - 84;
+      window.scrollTo({ top: tourTargetY, behavior: 'smooth' });
+      var sp = parseInt(el.getAttribute('data-speed'), 10) || 0;
+      setNeedle(sp);
+      i++;
+      setTimeout(next, 1500);
+    }
+    next();
+  }
+  function cancelTour() {
+    if (!state.touring) return;
+    state.touring = false;
+    state.tourToken++;
+    setNeedle(0);
+  }
+
+  var departing = false;
+  function depart(force) {
+    if (departing) return;
+    departing = true;
+    buildDial();
+    sweepNeedle();
+    state.started = true;
+    var hero = $('#hero');
+    var stage = $('#trainStage');
+    if (hero && !reduceMotion) hero.classList.add('departing');
+    if (stage && !reduceMotion) stage.classList.add('depart');
+    var wait = reduceMotion ? 0 : 840;
+    setTimeout(function () {
+      var first = document.getElementById('st-0');
+      if (first) {
+        var y = first.getBoundingClientRect().top + window.scrollY - 84;
+        window.scrollTo({ top: y, behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
+      saveText();
+      if (sheetOpen) closeSheet();
+      setTimeout(function () {
+        if (!reduceMotion) startTour();
+      }, 800);
+      setTimeout(function () {
+        if (hero) hero.classList.remove('departing');
+        if (stage) stage.classList.remove('depart');
+        departing = false;
+      }, 1600);
+    }, wait);
+  }
+
+  /* ---------------- 灯箱 ---------------- */
+  var lbList = [];
+  var lbIdx = 0;
+  function openLightbox(pid) {
+    var p = findPhoto(pid);
+    if (!p) return;
+    lbList = photosOfMonth(p.month);
+    lbIdx = Math.max(0, lbList.findIndex(function (x) { return x.id === pid; }));
+    paintLightbox();
+    var lb = $('#lb');
+    if (lb) { lb.classList.add('show'); lockScroll(true); }
+  }
+  function paintLightbox() {
+    if (!lbList.length) return;
+    var p = lbList[clamp(lbIdx, 0, lbList.length - 1)];
+    var img = $('#lbImg');
+    if (img) img.src = p.dispUrl;
+    var cap = $('#lbCap');
+    if (cap) {
+      var t = (state.months[p.month].name || ((p.month + 1) + ' 月'));
+      cap.textContent = (p.month + 1) + ' 月 · ' + t + (p.caption ? '　' + p.caption : '');
+    }
+    var idxEl = $('#lbIdx');
+    if (idxEl) idxEl.textContent = (lbIdx + 1) + ' / ' + lbList.length;
+    var prev = $('#lbPrev'), next = $('#lbNext');
+    if (prev) prev.disabled = lbIdx <= 0;
+    if (next) next.disabled = lbIdx >= lbList.length - 1;
+  }
+  function moveLightbox(d) {
+    var ni = lbIdx + d;
+    if (ni < 0 || ni >= lbList.length) return;
+    lbIdx = ni;
+    paintLightbox();
+  }
+  function closeLightbox() {
+    var lb = $('#lb');
+    if (lb) lb.classList.remove('show');
+    lockScroll(sheetOpen);
+  }
+
+  /* ---------------- 事件绑定 ---------------- */
+  function bind() {
+    buildDial();
+
+    on($('#goBtn'), 'click', function () {
+      if (!state.photos.length && !stoppedCount()) {
+        openSheet('panePick');
+      } else {
+        depart();
+      }
+    });
+    on($('#demoBtn'), 'click', function () {
+      buildDemo();
+      renderRoute();
+      renderMonthRows();
+      renderCaptionBox();
+      updateLoadCount();
+      renderTplList();
+      toast('这是示例路线，点「选照片」换成你自己的');
+      depart();
+    });
+    on($('#pickBtn'), 'click', function () { pickPhotos('append'); });
+    on($('#pickBig'), 'click', function () { pickPhotos('append'); });
+    on($('#pickAppend'), 'click', function () { pickPhotos('append'); });
+    on($('#pickReplace'), 'click', function () {
+      if (state.photos.length && !window.confirm('替换会清空现在装载的 ' + state.photos.length + ' 张照片（站名和文字会保留），确定吗？')) return;
+      pickPhotos('replace');
+    });
+    on($('#setBtn'), 'click', function () { openSheet('paneStamp'); });
+    on($('#tplBtn'), 'click', function () { openSheet('panePick'); });
+
+    on(fileInput, 'change', function () {
+      var files = fileInput.files;
+      if (files && files.length) handleFiles(files, pendingMode);
+    });
+
+    on($('#sheetClose'), 'click', closeSheet);
+    on(maskEl, 'click', closeSheet);
+    on($('#tabPick'), 'click', function () { switchPane('panePick'); });
+    on($('#tabMonth'), 'click', function () { switchPane('paneMonth'); });
+    on($('#tabStamp'), 'click', function () { switchPane('paneStamp'); });
+    on($('#goFromSheet'), 'click', function () { depart(); });
+
+    on($('#dirBtn'), 'click', openDir);
+    on($('#editBtn'), 'click', toggleEditing);
+    on($('#fab'), 'click', toggleEditing);
+
+    on($('#bulkClear'), 'click', function () { clearPicked(); renderConfirm(); });
+    on($('#bulkMove'), 'click', function () {
+      var sel = $('#bulkTarget');
+      bulkMoveTo(parseInt(sel.value, 10) || 0);
+    });
+
+    on($('#legendToggle'), 'click', function () {
+      var lg = $('#legend');
+      if (!lg) return;
+      lg.classList.toggle('open');
+      var a = $('#legendArrow');
+      if (a) a.textContent = lg.classList.contains('open') ? '收起' : '展开';
+    });
+
+    on($('#riderInput'), 'input', function () {
+      state.rider = this.value;
+      debouncedSave();
+      var f = $('#final');
+      if (f) renderStatsAndRecords();
+    });
+    on($('#luggageInput'), 'input', function () {
+      state.luggage = this.value;
+      debouncedSave();
+      paintFinal();
+    });
+    ['#fare0', '#fare1', '#fare2'].forEach(function (sel, k) {
+      on($(sel), 'input', function () { state.fares[k] = this.value; debouncedSave(); });
+    });
+    on($('#msgInput'), 'input', function () {
+      state.message = this.value;
+      debouncedSave();
+      paintFinal();
+    });
+    on($('#yearInput'), 'change', function () {
+      var v = parseInt(this.value, 10);
+      if (!v || v < 2000 || v > 2100) { this.value = state.year; toast('年份填 2000-2100 之间'); return; }
+      state.year = v;
+      $('#trainNo').textContent = 'G' + v;
+      syncInputs();
+      renderRoute();
+      paintFinal();
+      debouncedSave();
+      toast('车次已改为 G' + v);
+    });
+    on($('#clearAll'), 'click', function () {
+      if (!window.confirm('清空这趟车？照片、站名、文字都会清掉，且不能恢复。')) return;
+      clearAll();
+    });
+
+    on($('#monthRows'), 'click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!b) return;
+      var i = parseInt(b.getAttribute('data-i'), 10);
+      var act = b.getAttribute('data-act');
+      if (act === 'status') {
+        state.months[i].status = b.getAttribute('data-v');
+        renderMonthRows();
+        renderRoute();
+      } else if (act === 'flag') {
+        var v = b.getAttribute('data-v');
+        state.months[i][v] = !state.months[i][v];
+        renderMonthRows();
+        renderRoute();
+      }
+    });
+    on($('#monthRows'), 'input', function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute) return;
+      var i = parseInt(t.getAttribute('data-i'), 10);
+      if (isNaN(i)) return;
+      if (t.classList.contains('mname')) {
+        state.months[i].name = t.value;
+        syncStationText(i);
+        debouncedSave();
+      } else if (t.classList.contains('note-input')) {
+        state.months[i].note = t.value;
+        syncStationText(i);
+        debouncedSave();
+      }
+    });
+
+    on($('#captionBox'), 'input', function (e) {
+      var t = e.target;
+      var pid = t && t.getAttribute ? t.getAttribute('data-pid') : null;
+      if (!pid) return;
+      var p = findPhoto(pid);
+      if (p) { p.caption = t.value; debouncedSave(); }
+    });
+
+    on($('#tplList'), 'click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-act="tpl"]') : null;
+      if (!b) return;
+      applyTemplate(b.getAttribute('data-k'));
+    });
+
+    on($('#confirmHost'), 'click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!b) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'pickone') {
+        var pid = b.getAttribute('data-pid');
+        picked[pid] = !picked[pid];
+        var fig = b.closest('.thumb');
+        if (fig) fig.classList.toggle('picked', !!picked[pid]);
+        updateSelCount();
+      } else if (act === 'pickall') {
+        var m = parseInt(b.getAttribute('data-m'), 10);
+        var list = photosOfMonth(m);
+        var allOn = list.every(function (p) { return picked[p.id]; });
+        list.forEach(function (p) { picked[p.id] = !allOn; });
+        renderConfirm();
+      }
+    });
+
+    on($('#route'), 'click', function (e) {
+      var t = e.target;
+      var b = t.closest ? t.closest('[data-act]') : null;
+      if (b) {
+        var act = b.getAttribute('data-act');
+        if (act === 'more') {
+          expanded[parseInt(b.getAttribute('data-m'), 10)] = true;
+          var bi = parseInt(b.getAttribute('data-m'), 10);
+          rerenderStation(bi);
+          return;
+        }
+        if (act === 'less') {
+          expanded[parseInt(b.getAttribute('data-m'), 10)] = false;
+          rerenderStation(parseInt(b.getAttribute('data-m'), 10));
+          return;
+        }
+        if (act === 'editstation') {
+          var idx = parseInt(b.getAttribute('data-i'), 10);
+          openSheet('paneStamp');
+          setTimeout(function () {
+            var row = document.querySelector('.mrow[data-i="' + idx + '"]');
+            if (row) row.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+          }, 240);
+          return;
+        }
+        if (act === 'ticket') { showPreview('ticket'); return; }
+        if (act === 'poster') { showPreview('poster'); return; }
+        if (act === 'copytext') { copyShare(); return; }
+        if (act === 'totop') { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); return; }
+        if (act === 'delphoto') { deletePhoto(b.getAttribute('data-pid')); return; }
+      }
+      var fig = t.closest ? t.closest('.car') : null;
+      if (fig && !t.closest('.car-move') && !t.closest('.car-edit')) {
+        openLightbox(fig.getAttribute('data-pid'));
+      }
+    });
+
+    on($('#route'), 'change', function (e) {
+      var t = e.target;
+      if (!t || !t.classList || !t.classList.contains('car-move')) return;
+      var pid = t.getAttribute('data-pid');
+      var p = findPhoto(pid);
+      if (!p) return;
+      var snap = snapshotMonths();
+      var target = parseInt(t.value, 10);
+      p.month = target;
+      renderRoute();
+      updateLoadCount();
+      toast('已移到 ' + (target + 1) + ' 月', function () {
+        applySnapshot(snap);
+        renderRoute();
+        updateLoadCount();
+        toast('已撤回');
+      });
+    });
+
+    var errorBound = false;
+    function onImgError(e) {
+      var t = e.target;
+      if (!t || t.tagName !== 'IMG') return;
+      t.classList.add('imgfail');
+      t.removeAttribute('src');
+    }
+    document.addEventListener('error', onImgError, true);
+    errorBound = true;
+
+    on($('#lbClose'), 'click', closeLightbox);
+    on($('#lbPrev'), 'click', function () { moveLightbox(-1); });
+    on($('#lbNext'), 'click', function () { moveLightbox(1); });
+    on($('#lbBody'), 'click', function (e) { if (e.target.id === 'lbBody') closeLightbox(); });
+
+    var lx0 = null;
+    on($('#lbBody'), 'touchstart', function (e) {
+      if (e.touches && e.touches.length) lx0 = e.touches[0].clientX;
+    }, { passive: true });
+    on($('#lbBody'), 'touchend', function (e) {
+      if (lx0 == null) return;
+      var x1 = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : lx0;
+      var d = x1 - lx0;
+      lx0 = null;
+      if (Math.abs(d) > 40) moveLightbox(d > 0 ? -1 : 1);
+    });
+
+    on($('#pvClose'), 'click', closePreview);
+    on($('#pvDownload'), 'click', downloadPreview);
+    on($('#pvCopy'), 'click', copyShare);
+    on($('#pvPoster'), 'click', function () { showPreview('poster'); });
+    on($('#pvShare'), 'click', sharePreview);
+
+    on(window, 'scroll', onScroll, { passive: true });
+    on(window, 'resize', debounce(function () {
+      refreshCache();
+      renderBoard(true);
+      updateTrain();
+    }, 240));
+
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (ev) {
+      on(window, ev, function () {
+        if (state.touring) cancelTour();
+      }, { passive: true });
+    });
+
+    on(window, 'keydown', function (e) {
+      if (e.key === 'Escape' || e.keyCode === 27) {
+        closeSheet();
+        closeLightbox();
+        closePreview();
+        closeDir();
+      }
+      if ($('#lb') && $('#lb').classList.contains('show')) {
+        if (e.key === 'ArrowLeft') moveLightbox(-1);
+        if (e.key === 'ArrowRight') moveLightbox(1);
+      }
+    });
+
+    on(window, 'beforeunload', function (e) {
+      if (!state.started) return;
+      if (state.exported) return;
+      e.preventDefault();
+      e.returnValue = '你的车票还没保存，确定离开吗？';
+      return e.returnValue;
+    });
+  }
+
+  function rerenderStation(i) {
+    var old = document.getElementById('st-' + i);
+    if (!old) return;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = stationHTML(i);
+    var fresh = tmp.firstChild;
+    if (fresh) old.parentNode.replaceChild(fresh, old);
+    refreshCache();
+    updateTrain();
+  }
+
+  function paintFinal() {
+    var f = $('#final');
+    if (!f) return;
+    var y = f.querySelector('.final-year');
+    if (y) y.textContent = String(state.year + 1);
+    var line = f.querySelector('.final-line');
+    if (line) line.textContent = 'G' + state.year + ' 次列车已到站。谢谢你今年也往前走了。';
+    var msg = f.querySelector('.final-msg');
+    if (msg) msg.textContent = String(state.message || '').trim() || '这一年，值得被记下来。';
+    var lug = f.querySelector('.final-lug');
+    var lu = String(state.luggage || '').trim();
+    if (lug) {
+      if (lu) { lug.textContent = '行李：' + lu; lug.style.display = ''; }
+      else lug.style.display = 'none';
+    }
+    refreshTicketThumb();
+  }
+
+  var debouncedSave = debounce(function () { saveText(); }, 260);
+
+  function deletePhoto(pid) {
+    var p = findPhoto(pid);
+    if (!p) return;
+    var snapMonth = p.month;
+    var cap = p.caption;
+    state.photos = state.photos.filter(function (x) { return x.id !== pid; });
+    try { URL.revokeObjectURL(p.dispUrl); } catch (e) { }
+    idbDelete(pid);
+    renderRoute();
+    updateLoadCount();
+    toast('已删除这张照片', function () {
+      var back = { id: pid, dispUrl: p.dispUrl, month: snapMonth, caption: cap, demo: p.demo, year: p.year };
+      state.photos.push(back);
+      renderRoute();
+      updateLoadCount();
+      toast('已恢复');
+    });
+  }
+
+  function clearAll() {
+    state.photos.forEach(function (p) {
+      if (!p.demo) {
+        try { URL.revokeObjectURL(p.dispUrl); } catch (e) { }
+        idbDelete(p.id);
+      }
+    });
+    state.photos = [];
+    state.months = (function () { var a = []; for (var i = 0; i < 12; i++) a.push(blankMonth()); return a; })();
+    state.rider = ''; state.luggage = ''; state.fares = ['', '', '']; state.message = '';
+    state.demo = false; state.started = false; state.template = '';
+    idbClear();
+    try { localStorage.removeItem(LS_KEY); } catch (e) { }
+    ['#riderInput', '#luggageInput', '#fare0', '#fare1', '#fare2', '#msgInput'].forEach(function (s) {
+      var el = $(s); if (el) el.value = '';
+    });
+    renderRoute();
+    renderMonthRows();
+    renderCaptionBox();
+    updateLoadCount();
+    renderTplList();
+    closeSheet();
+    toast('已清空，重新开始');
+  }
+
+
+  /* ================= 车票 / 海报绘制 ================= */
+  function loadImg(src) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.onload = function () { res(im); };
+      im.onerror = function () { rej(new Error('img')); };
+      im.src = src;
+    });
+  }
+
+  function makeCanvas(w, h) {
+    var cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    return cv;
+  }
+
+  function rrect(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.arcTo(x + w, y, x + w, y + rr, rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+    ctx.lineTo(x + rr, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rr, rr);
+    ctx.lineTo(x, y + rr);
+    ctx.arcTo(x, y, x + rr, y, rr);
+    ctx.closePath();
+  }
+
+  function wrapLines(ctx, text, maxW, maxLines) {
+    var chars = String(text || '').split('');
+    var lines = [], cur = '';
+    for (var i = 0; i < chars.length; i++) {
+      var t = cur + chars[i];
+      if (ctx.measureText(t).width > maxW && cur) {
+        lines.push(cur);
+        cur = chars[i];
+        if (lines.length >= maxLines) break;
+      } else {
+        cur = t;
+      }
+    }
+    if (lines.length < maxLines && cur) lines.push(cur);
+    if (lines.length === maxLines) {
+      var last = lines[maxLines - 1];
+      if (last && ctx.measureText(last).width > maxW - 20) {
+        while (last && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+        lines[maxLines - 1] = last + '…';
+      }
+    }
+    return lines;
+  }
+
+  function ticketStats() {
+    var total = state.photos.length, stopped = 0, rebook = 0, suspend = 0, late = 0;
+    var counts = [];
+    for (var i = 0; i < 12; i++) {
+      var n = photosOfMonth(i).length;
+      counts.push({ m: i, n: n });
+      if (n) stopped++;
+      if (state.months[i].rebook) rebook++;
+      if (state.months[i].suspend) suspend++;
+      if (state.months[i].late) late++;
+    }
+    var maxN = 0, maxM = -1;
+    counts.forEach(function (c) { if (c.n > maxN) { maxN = c.n; maxM = c.m; } });
+    var bigs = [];
+    counts.slice().sort(function (a, b) { return b.n - a.n || a.m - b.m; }).forEach(function (c) {
+      if (c.n > 0 && bigs.length < 3) bigs.push(c.m);
+    });
+    bigs.sort(function (a, b) { return a - b; });
+    return {
+      total: total, stopped: stopped, rebook: rebook, suspend: suspend, late: late,
+      maxM: maxM, maxN: maxN, bigs: bigs, gap: longestGap()
+    };
+  }
+
+  function drawDotStation(ctx, x, y, m) {
+    var n = photosOfMonth(m).length;
+    var night = isNight(m);
+    ctx.save();
+    if (n === 0) {
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#F7F4EE';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = night ? 'rgba(227,190,110,.85)' : 'rgba(85,99,110,.55)';
+      ctx.stroke();
+    } else if (state.months[m].suspend) {
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#F7F4EE';
+      ctx.fill();
+      ctx.setLineDash([3, 3]);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#1D4E89';
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (state.months[m].rebook) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#E3BE6E';
+      ctx.fillRect(-7.5, -7.5, 15, 15);
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, 8.5, 0, Math.PI * 2);
+      ctx.fillStyle = night ? '#E3BE6E' : '#1D4E89';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function makeTicket() {
+    var W = 900, H = 1440;
+    var cv = makeCanvas(W, H);
+    var ctx = cv.getContext('2d');
+    var st = ticketStats();
+    var year = state.year;
+
+    ctx.fillStyle = '#F7F4EE';
+    ctx.fillRect(0, 0, W, H);
+
+    /* 外框 */
+    ctx.strokeStyle = 'rgba(29,78,137,.45)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+
+    /* 顶部蓝带 */
+    ctx.fillStyle = '#1D4E89';
+    ctx.fillRect(24, 24, W - 48, 136);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 52px ' + SANS;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.fillText('G' + year, 56, 108);
+
+    ctx.textAlign = 'right';
+    ctx.font = '600 17px ' + SANS;
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    ctx.fillText('年度总结 · 全程 12 站', W - 56, 74);
+    ctx.font = '400 14px ' + SANS;
+    ctx.fillStyle = 'rgba(255,255,255,.78)';
+    ctx.fillText(year + '.01.01 — ' + year + '.12.31', W - 56, 102);
+    ctx.fillText('二等座 · 票根请勿丢弃', W - 56, 126);
+
+    /* 金色分隔 */
+    ctx.fillStyle = '#E3BE6E';
+    ctx.fillRect(24, 160, W - 48, 4);
+
+    /* 起终点 */
+    var yTop = 210;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#55636E';
+    ctx.font = '500 13px ' + SANS;
+    ctx.fillText('起 点', 56, yTop);
+    ctx.fillText('终 点', W - 210, yTop);
+
+    ctx.fillStyle = '#22303C';
+    ctx.font = '700 30px ' + SANS;
+    ctx.fillText((year - 1) + '.12.31', 56, yTop + 42);
+    ctx.font = '700 30px ' + SANS;
+    ctx.fillText(year + '.12.31', W - 210, yTop + 42);
+
+    /* 中间箭头 + 虚线 */
+    ctx.save();
+    ctx.strokeStyle = 'rgba(29,78,137,.5)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.moveTo(320, yTop + 28);
+    ctx.lineTo(W - 240, yTop + 28);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#1D4E89';
+    ctx.beginPath();
+    ctx.moveTo(W - 234, yTop + 28);
+    ctx.lineTo(W - 250, yTop + 21);
+    ctx.lineTo(W - 250, yTop + 35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#8A6620';
+    ctx.font = '600 13px ' + SANS;
+    ctx.fillText('G' + year + ' 次', (320 + W - 240) / 2, yTop - 4);
+
+    /* 四栏信息 */
+    var infoY = 330;
+    var rider = String(state.rider || '').trim() || '未署名乘客';
+    var seatNo = pad2(1 + (st.maxM >= 0 ? st.maxM : 0)) + '车 ' + (10 + (st.total % 9)) + 'F';
+    var gate = 'A' + year;
+    var plat = String(year);
+    var cols = [
+      { k: '乘车人', v: rider },
+      { k: '席位', v: seatNo },
+      { k: '检票口', v: gate },
+      { k: '站台', v: plat }
+    ];
+    var colW = (W - 112) / 4;
+    cols.forEach(function (c, i) {
+      var x = 56 + i * colW;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#55636E';
+      ctx.font = '500 12px ' + SANS;
+      ctx.fillText(c.k, x, infoY);
+      ctx.fillStyle = '#22303C';
+      ctx.font = '600 19px ' + SANS;
+      var v = c.v;
+      while (ctx.measureText(v).width > colW - 14 && v.length > 2) v = v.slice(0, -1);
+      ctx.fillText(v, x, infoY + 30);
+      if (i < 3) {
+        ctx.strokeStyle = 'rgba(29,78,137,.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x + colW - 10, infoY - 14);
+        ctx.lineTo(x + colW - 10, infoY + 38);
+        ctx.stroke();
+      }
+    });
+
+    /* 线路区 */
+    var railY = 484;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8A6620';
+    ctx.font = '600 12px ' + SANS;
+    ctx.fillText('全 程 线 路', 56, railY - 42);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#55636E';
+    ctx.font = '400 12px ' + SANS;
+    ctx.fillText('停靠 ' + st.stopped + ' 站 · 乘客 ' + st.total + ' 位', W - 56, railY - 42);
+
+    var lx0 = 76, lx1 = W - 76;
+    var ly = railY + 10;
+    ctx.strokeStyle = 'rgba(29,78,137,.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lx0, ly);
+    ctx.lineTo(lx1, ly);
+    ctx.stroke();
+
+    /* 已走过（到最后一个有照片的月份） */
+    var lastIdx = -1;
+    for (var q = 0; q < 12; q++) if (photosOfMonth(q).length) lastIdx = q;
+    if (lastIdx >= 0) {
+      var stepW = (lx1 - lx0) / 11;
+      ctx.strokeStyle = '#1D4E89';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(lx0, ly);
+      ctx.lineTo(lx0 + stepW * lastIdx, ly);
+      ctx.stroke();
+    }
+
+    for (var i = 0; i < 12; i++) {
+      var x = lx0 + ((lx1 - lx0) / 11) * i;
+      drawDotStation(ctx, x, ly, i);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = photosOfMonth(i).length ? '#22303C' : '#7C8B96';
+      ctx.font = (photosOfMonth(i).length ? '600 ' : '400 ') + '11px ' + SANS;
+      ctx.fillText(pad2(i + 1), x, ly + 26);
+      if ((i + 1) % 3 === 0) {
+        ctx.fillStyle = '#E3BE6E';
+        ctx.fillRect(x - 0.5, ly + 34, 1, 8);
+      }
+    }
+
+    /* 大站名 */
+    if (st.bigs.length) {
+      var stepW2 = (lx1 - lx0) / 11;
+      st.bigs.forEach(function (m) {
+        var x = lx0 + stepW2 * m;
+        var nm = monthName(m);
+        ctx.textAlign = 'center';
+        ctx.font = '600 17px ' + SERIF;
+        var tw = ctx.measureText(nm).width + 26;
+        var bx = clamp(x - tw / 2, 40, W - 40 - tw);
+        ctx.fillStyle = '#1D4E89';
+        rrect(ctx, bx, ly - 78, tw, 30, 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(nm, bx + tw / 2, ly - 57);
+        ctx.strokeStyle = 'rgba(29,78,137,.4)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, ly - 48);
+        ctx.lineTo(x, ly - 8);
+        ctx.stroke();
+      });
+    }
+
+    /* 年度之最 */
+    var recY = 600;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#22303C';
+    ctx.font = '600 17px ' + SANS;
+    ctx.fillText('今 年 的 几 件 事', 56, recY);
+
+    var recs = [];
+    if (st.maxN > 0) recs.push('最忙的一站：' + (st.maxM + 1) + ' 月，' + st.maxN + ' 位乘客');
+    if (st.gap) recs.push('最长的空窗：' + st.gap.replace('，中间', '，中间'));
+    if (st.rebook) recs.push('改签 ' + st.rebook + ' 次，计划赶不上变化');
+    if (st.suspend) recs.push('暂缓开通 ' + st.suspend + ' 站，有些事今年没发生');
+    if (!recs.length) recs.push('这一年还没装车，随时可以出发');
+    recs = recs.slice(0, 3);
+
+    recs.forEach(function (t, k) {
+      var yy = recY + 34 + k * 32;
+      ctx.fillStyle = '#E3BE6E';
+      ctx.fillRect(56, yy - 10, 5, 14);
+      ctx.fillStyle = '#3A4854';
+      ctx.font = '400 16px ' + SANS;
+      ctx.fillText(t, 74, yy + 1);
+    });
+
+    /* 寄语 */
+    var msgY = 760;
+    var msg = String(state.message || '').trim() || '这一年，值得被记下来。';
+    ctx.fillStyle = 'rgba(29,78,137,.12)';
+    rrect(ctx, 56, msgY, W - 112, 150, 2);
+    ctx.fill();
+    ctx.fillStyle = '#8A6620';
+    ctx.font = '600 13px ' + SANS;
+    ctx.fillText('寄 语', 80, msgY + 32);
+    ctx.fillStyle = '#22303C';
+    ctx.font = '400 21px ' + SERIF;
+    var msgLines = wrapLines(ctx, '「' + msg + '」', W - 200, 3);
+    msgLines.forEach(function (ln, k) {
+      ctx.fillText(ln, 80, msgY + 72 + k * 32);
+    });
+
+    /* 行李 */
+    var lug = String(state.luggage || '').trim();
+    if (lug) {
+      ctx.fillStyle = '#55636E';
+      ctx.font = '400 13px ' + SANS;
+      var lugLine = wrapLines(ctx, '行李：' + lug, W - 112, 1)[0] || '';
+      ctx.fillText(lugLine, 56, 938);
+    }
+
+    /* 票价（三个短词） */
+    var fares = state.fares.filter(function (f) { return String(f || '').trim(); });
+    if (fares.length) {
+      ctx.fillStyle = '#55636E';
+      ctx.font = '400 13px ' + SANS;
+      ctx.fillText('票 价：' + fares.join(' · '), 56, 966);
+    }
+
+    /* 票根虚线 + 缺口 */
+    var tearY = 1010;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(29,78,137,.45)';
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([9, 8]);
+    ctx.beginPath();
+    ctx.moveTo(24, tearY);
+    ctx.lineTo(W - 24, tearY);
+    ctx.stroke();
+    ctx.restore();
+
+    [[24, 1], [W - 24, -1]].forEach(function (p) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p[0], tearY, 22, -Math.PI / 2, Math.PI / 2, p[1] > 0);
+      ctx.fillStyle = '#E8E2D6';
+      ctx.fill();
+      ctx.restore();
+    });
+
+    /* 印章（压住票根） */
+    ctx.save();
+    ctx.translate(700, 1058);
+    ctx.rotate(-11 * Math.PI / 180);
+    ctx.strokeStyle = 'rgba(178,52,44,.82)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(178,52,44,.86)';
+    ctx.textAlign = 'center';
+    ctx.font = '700 30px ' + SANS;
+    ctx.fillText(String(year), 0, -4);
+    ctx.font = '600 19px ' + SANS;
+    ctx.fillText('已 乘 车', 0, 28);
+    ctx.font = '400 10px ' + SANS;
+    ctx.fillText('BOARDED', 0, 46);
+    ctx.restore();
+
+    /* 票根内容 */
+    var bcY = 1104;
+    ctx.save();
+    ctx.fillStyle = '#22303C';
+    var bx2 = 56;
+    var seed = (st.total + 7) * 37 + year;
+    for (var b = 0; b < 42; b++) {
+      seed = (seed * 9301 + 49297) % 233280;
+      var wBar = 1 + (seed % 4);
+      var gapBar = 1 + (seed % 3);
+      var hh = 46 + (seed % 22);
+      if (b % 7 === 0) { ctx.fillRect(bx2, bcY, wBar, hh); }
+      else { ctx.fillRect(bx2, bcY, wBar, hh); }
+      bx2 += wBar + gapBar;
+      if (bx2 > 296) break;
+    }
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#55636E';
+    ctx.font = '400 12px ' + SANS;
+    ctx.fillText('NO. ' + year + '-' + pad2(st.total ? st.maxM + 1 : 12) + '-31　·　' + st.total + ' 位乘客 / 12 站', 56, 1186);
+
+    /* 品牌 */
+    ctx.fillStyle = '#1D4E89';
+    ctx.font = '600 17px ' + SANS;
+    ctx.fillText('G' + year + ' · Jo的灵感口袋', 56, 1246);
+    ctx.fillStyle = '#55636E';
+    ctx.font = '400 12px ' + SANS;
+    ctx.fillText('模板来自 @Jo的灵感口袋　小红书同名', 56, 1270);
+    ctx.fillText('照片只在浏览器里处理，没有上传', 56, 1292);
+
+    /* 底部条 */
+    ctx.fillStyle = '#1D4E89';
+    ctx.fillRect(24, H - 60, W - 48, 36);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.font = '500 12px ' + SANS;
+    ctx.fillText('这 一 年 ， 我 从 1 月 开 到 了 12 月', W / 2, H - 36);
+
+    return cv;
+  }
+
+  function drawCover(ctx, img, x, y, w, h) {
+    var iw = img.naturalWidth || img.width;
+    var ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return;
+    var s = Math.max(w / iw, h / ih);
+    var sw = w / s, sh = h / s;
+    var sx = (iw - sw) / 2, sy = (ih - sh) / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(29,78,137,.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  }
+
+  function makePoster() {
+    var W = 1080, H = 1440;
+    var cv = makeCanvas(W, H);
+    var ctx = cv.getContext('2d');
+    var st = ticketStats();
+    var year = state.year;
+
+    ctx.fillStyle = '#F7F4EE';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = '#1D4E89';
+    ctx.fillRect(0, 0, W, 12);
+    ctx.fillStyle = '#E3BE6E';
+    ctx.fillRect(0, 12, W, 4);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#1D4E89';
+    ctx.font = '700 76px ' + SANS;
+    ctx.fillText('G' + year, 72, 132);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#22303C';
+    ctx.font = '600 26px ' + SANS;
+    ctx.fillText(year + ' 年度总结', W - 72, 96);
+    ctx.fillStyle = '#55636E';
+    ctx.font = '400 17px ' + SANS;
+    ctx.fillText('12 个月 = 12 个站　照片 = 乘客', W - 72, 130);
+
+    /* 照片区：最多 3 张，4:5 */
+    var picks = [];
+    if (st.bigs.length) {
+      st.bigs.forEach(function (m) {
+        var list = photosOfMonth(m);
+        if (list.length) picks.push(list[0]);
+      });
+    }
+    if (!picks.length) {
+      for (var i = 0; i < 12 && picks.length < 3; i++) {
+        var l2 = photosOfMonth(i);
+        if (l2.length) picks.push(l2[0]);
+      }
+    }
+
+    var px = 72, py = 176, pw = (W - 144 - 24) / 3, ph = pw * 5 / 4;
+    return Promise.all(picks.slice(0, 3).map(function (p) {
+      return loadImg(p.dispUrl).catch(function () { return null; });
+    })).then(function (imgs) {
+      imgs.forEach(function (im, k) {
+        var x = px + k * (pw + 12);
+        if (im) {
+          drawCover(ctx, im, x, py, pw, ph);
+        } else {
+          ctx.fillStyle = '#EDE8DE';
+          ctx.fillRect(x, py, pw, ph);
+        }
+        ctx.fillStyle = '#55636E';
+        ctx.font = '400 13px ' + SANS;
+        ctx.textAlign = 'center';
+        ctx.fillText(pad2(picks[k].month + 1) + ' · ' + monthName(picks[k].month), x + pw / 2, py + ph + 26);
+      });
+
+      var baseY = py + ph + 66;
+
+      /* 迷你线路 */
+      var lx0 = 84, lx1 = W - 84;
+      ctx.strokeStyle = 'rgba(29,78,137,.26)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lx0, baseY);
+      ctx.lineTo(lx1, baseY);
+      ctx.stroke();
+      for (var j = 0; j < 12; j++) {
+        var x2 = lx0 + ((lx1 - lx0) / 11) * j;
+        drawDotStation(ctx, x2, baseY, j);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = photosOfMonth(j).length ? '#22303C' : '#7C8B96';
+        ctx.font = '400 12px ' + SANS;
+        ctx.fillText(pad2(j + 1), x2, baseY + 28);
+      }
+
+      /* 年度之最 */
+      var ry = baseY + 92;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#22303C';
+      ctx.font = '600 22px ' + SANS;
+      ctx.fillText('今 年 的 几 件 事', 72, ry);
+
+      var recs = [];
+      if (st.maxN > 0) recs.push('最忙的一站：' + (st.maxM + 1) + ' 月，' + st.maxN + ' 位乘客');
+      if (st.gap) recs.push('最长的空窗：' + st.gap);
+      if (st.stopped) recs.push('一共停靠 ' + st.stopped + ' 站，装上 ' + st.total + ' 位乘客');
+      if (st.rebook) recs.push('改签 ' + st.rebook + ' 次，路线跟着变');
+      recs = recs.slice(0, 3);
+      recs.forEach(function (t, k) {
+        var yy = ry + 42 + k * 38;
+        ctx.fillStyle = '#E3BE6E';
+        ctx.fillRect(72, yy - 13, 6, 18);
+        ctx.fillStyle = '#3A4854';
+        ctx.font = '400 20px ' + SANS;
+        ctx.fillText(t, 92, yy + 2);
+      });
+
+      /* 寄语 */
+      var msg = String(state.message || '').trim() || '这一年，值得被记下来。';
+      var my = ry + 42 + recs.length * 38 + 42;
+      ctx.fillStyle = '#8A6620';
+      ctx.font = '400 22px ' + SERIF;
+      var pl = wrapLines(ctx, '「' + msg + '」', W - 200, 2);
+      pl.forEach(function (ln, k) {
+        ctx.fillText(ln, 72, my + k * 34);
+      });
+
+      /* 底部品牌 */
+      ctx.fillStyle = '#1D4E89';
+      ctx.fillRect(0, H - 118, W, 118);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '600 22px ' + SANS;
+      ctx.textAlign = 'left';
+      ctx.fillText('G' + year + ' · Jo的灵感口袋', 72, H - 66);
+      ctx.font = '400 16px ' + SANS;
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.fillText('模板来自 @Jo的灵感口袋　小红书同名', 72, H - 36);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      ctx.font = '500 17px ' + SANS;
+      ctx.fillText('你的 ' + year + '，停在哪一站？', W - 72, H - 50);
+
+      return cv;
+    });
+  }
+
+  /* ================= 成片预览 ================= */
+  var pvKind = 'ticket';
+  var pvUrl = '';
+  var pvHideTimer = 0;
+
+  function showPreview(kind) {
+    pvKind = kind === 'poster' ? 'poster' : 'ticket';
+    var pv = $('#pv');
+    var title = $('#pvTitle');
+    var posterBtn = $('#pvPoster');
+    if (title) title.textContent = pvKind === 'poster' ? '我的年度海报' : '我的年度车票';
+    if (posterBtn) posterBtn.textContent = pvKind === 'poster' ? '看年度车票' : '看看年度海报';
+    if (pv) pv.classList.add('show');
+    lockScroll(true);
+
+    var tip = $('#pvTip');
+    if (tip) {
+      var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+      tip.innerHTML = isMobile
+        ? '手机：<b>长按图片保存到相册</b><br>也可以点下面的按钮'
+        : '桌面：点「下载图片」保存<br>手机打开时长按图片即可保存';
+    }
+
+    var img = $('#pvImg');
+    if (img) img.removeAttribute('src');
+    toast('正在生成，请稍等 1 秒');
+
+    var job = pvKind === 'poster' ? makePoster() : Promise.resolve(makeTicket());
+    job.then(function (cv) {
+      var url = '';
+      try { url = cv.toDataURL('image/jpeg', 0.92); } catch (e) { url = ''; }
+      if (!url) {
+        try { url = cv.toDataURL('image/png'); } catch (e2) { url = ''; }
+      }
+      pvUrl = url;
+      if (img && url) img.src = url;
+      state.exported = true;
+      if (typeof saveText === 'function') saveText();
+      var sh = $('#pvShare');
+      if (sh) sh.style.display = (navigator.share && navigator.canShare) ? '' : 'none';
+      toast('生成好了');
+    }).catch(function () {
+      toast('生成失败，请重试');
+    });
+  }
+
+  function closePreview() {
+    var pv = $('#pv');
+    if (pv) pv.classList.remove('show');
+    lockScroll(sheetOpen);
+    clearTimeout(pvHideTimer);
+  }
+
+  function downloadPreview() {
+    if (!pvUrl) { toast('图片还没生成好'); return; }
+    var a = document.createElement('a');
+    a.href = pvUrl;
+    a.download = (pvKind === 'poster' ? 'G' + state.year + '-年度海报' : 'G' + state.year + '-年度车票') + '.jpg';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 500);
+    toast('已保存图片');
+  }
+
+  function sharePreview() {
+    if (!pvUrl) { toast('图片还没生成好'); return; }
+    fetch(pvUrl).then(function (r) { return r.blob(); }).then(function (blob) {
+      var file = new File([blob], 'G' + state.year + '-年度总结.jpg', { type: 'image/jpeg' });
+      var data = {
+        files: [file],
+        title: '我的 ' + state.year + ' 年度总结',
+        text: shareText()
+      };
+      if (navigator.canShare && navigator.canShare(data)) {
+        return navigator.share(data);
+      }
+      return navigator.share({ title: data.title, text: data.text });
+    }).then(function () {
+      toast('已调起分享');
+    }).catch(function () {
+      toast('这个浏览器不支持分享，长按图片保存即可');
+    });
+  }
+
+  function shareText() {
+    var st = ticketStats();
+    var y = state.year;
+    var lines = [];
+    lines.push('我的 ' + y + ' 是 G' + y + ' 次列车：12 个站，' + st.total + ' 位乘客。');
+    if (st.maxN > 0) lines.push('最忙的是 ' + (st.maxM + 1) + ' 月，' + st.maxN + ' 位乘客挤在同一站。');
+    if (st.gap) lines.push('最长的一段空窗在 ' + st.gap + '。');
+    if (st.stopped && st.stopped <= 4) lines.push('今年只停了 ' + st.stopped + ' 站，但每站都记得。');
+    lines.push('你的 ' + y + ' 停在哪一站？');
+    lines.push('');
+    lines.push('#年度总结 #' + y + '总结 #年度报告 #我的年度车票 #Jo的灵感口袋');
+    return lines.join('\n');
+  }
+
+  function copyShare() {
+    var txt = shareText();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      toast(ok ? '分享文案已复制' : '复制失败，可以手动选中文字复制');
+      if (!ok) window.prompt('复制这段文案：', txt);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        toast('分享文案已复制');
+      }).catch(function () { fallback(); });
+    } else {
+      fallback();
+    }
+  }
+
+  /* ================= 恢复上一趟车 ================= */
+  function restore() {
+    var d = loadText();
+    if (!d) return Promise.resolve(false);
+    if (d.year) state.year = d.year;
+    if (Array.isArray(d.months) && d.months.length === 12) {
+      for (var i = 0; i < 12; i++) {
+        var src = d.months[i] || {};
+        state.months[i].name = String(src.name || '');
+        state.months[i].status = STATUS_LIST.indexOf(src.status) >= 0 ? src.status : '正常';
+        state.months[i].rebook = !!src.rebook;
+        state.months[i].suspend = !!src.suspend;
+        state.months[i].late = !!src.late;
+        state.months[i].note = String(src.note || '');
+      }
+    }
+    state.rider = String(d.rider || '');
+    state.luggage = String(d.luggage || '');
+    state.message = String(d.message || '');
+    state.fares = Array.isArray(d.fares) ? d.fares.slice(0, 3) : ['', '', ''];
+    while (state.fares.length < 3) state.fares.push('');
+    state.template = String(d.template || '');
+    state.started = !!d.started;
+    state.exported = !!d.exported;
+    var saved = Array.isArray(d.photos) ? d.photos : [];
+    if (!saved.length) return Promise.resolve(true);
+
+    return Promise.all(saved.map(function (sp, k) {
+      if (sp.demo) {
+        return Promise.resolve({
+          id: sp.id || nextId(), dispUrl: makeDemoPhoto(k % 8), month: sp.month | 0,
+          caption: String(sp.caption || ''), demo: true, year: state.year
+        });
+      }
+      return idbGet(sp.id).then(function (blob) {
+        if (!blob) return null;
+        return {
+          id: sp.id, dispUrl: URL.createObjectURL(blob), month: sp.month | 0,
+          caption: String(sp.caption || ''), demo: false, year: sp.year || state.year
+        };
+      }).catch(function () { return null; });
+    })).then(function (list) {
+      state.photos = list.filter(function (x) { return x && x.dispUrl; });
+      return true;
+    });
+  }
+
+  function fillBulkTarget() {
+    var sel = $('#bulkTarget');
+    if (!sel) return;
+    var out = '';
+    for (var i = 0; i < 12; i++) {
+      out += '<option value="' + i + '">' + (i + 1) + ' 月 · ' + esc(monthName(i)) + '</option>';
+    }
+    sel.innerHTML = out;
+  }
+
+  function syncInputs() {
+    var y = $('#yearInput');
+    if (y) y.value = state.year;
+    var tn = $('#trainNo');
+    if (tn) tn.textContent = 'G' + state.year;
+    var r = $('#riderInput');
+    if (r) r.value = state.rider;
+    var l = $('#luggageInput');
+    if (l) l.value = state.luggage;
+    var m = $('#msgInput');
+    if (m) m.value = state.message;
+    ['#fare0', '#fare1', '#fare2'].forEach(function (s, k) {
+      var el = $(s);
+      if (el) el.value = state.fares[k] || '';
+    });
+    var kk = $('#heroTicketSub');
+    if (kk) kk.textContent = state.year + ' 年度总结 · 全程 12 站';
+    var ht = $('#heroTitle');
+    if (ht) ht.textContent = '把你的 ' + state.year + '，画成一条高铁线';
+    var ts = $('#ticketStart');
+    if (ts) ts.textContent = state.year + '.01.01';
+    var te = $('#ticketEnd');
+    if (te) te.textContent = state.year + '.12.31';
+    var heroEl = $('#hero');
+    if (heroEl) heroEl.setAttribute('data-year', String(state.year));
+  }
+
+  /* ================= 编辑提示条 / 目录面板委托 ================= */
+  function ensureEditBar() {
+    if (document.getElementById('editBar')) return;
+    var bar = document.createElement('div');
+    bar.className = 'edit-bar';
+    bar.id = 'editBar';
+    bar.innerHTML = '<span>编辑中 · 点照片右上角可删除，照片下方可以改月份</span>' +
+      '<button type="button" data-act="doneedit">完成</button>';
+    document.body.appendChild(bar);
+    on(bar, 'click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-act="doneedit"]') : null;
+      if (b) setEditing(false);
+    });
+  }
+
+  function bindDirPanel() {
+    on(document, 'click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!b || !b.closest('#dirPanel')) return;
+      var act = b.getAttribute('data-act');
+      if (act === 'closedir') closeDir();
+      else if (act === 'jump') jumpTo(parseInt(b.getAttribute('data-i'), 10) || 0);
+      else if (act === 'jumpend') jumpEnd();
+    });
+  }
+
+  /* ================= 启动 ================= */
+  function boot() {
+    reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    ensureEditBar();
+    bindDirPanel();
+    buildDial();
+    bind();
+    syncInputs();
+    fillBulkTarget();
+    restore().then(function () {
+      renderRoute();
+      renderMonthRows();
+      renderCaptionBox();
+      renderTplList();
+      updateLoadCount();
+      syncInputs();
+      paintFinal();
+      refreshCache();
+      renderBoard(true);
+      updateTrain();
+      if (state.photos.length) {
+        toast('已恢复上一趟车：' + state.photos.length + ' 位乘客');
+      }
+    }).catch(function () {
+      renderRoute();
+      renderMonthRows();
+      renderCaptionBox();
+      renderTplList();
+      updateLoadCount();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
